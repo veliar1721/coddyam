@@ -1,0 +1,782 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Отчёт по технике за {{ date_str }}{% endblock %}
+
+{% block content %}
+<!-- Навигация по датам -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="date-navigator d-flex justify-content-between align-items-center">
+            <a href="{% url 'equipment_report_view' prev_date %}" class="btn btn-nav btn-outline-primary">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            <div class="text-center">
+                <h2 class="mb-0 fw-bold">{{ date_str }}</h2>
+                <small class="text-muted">Отчёт по технике</small>
+            </div>
+            <a href="{% url 'equipment_report_view' next_date %}" class="btn btn-nav btn-outline-primary">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Кнопки -->
+<div class="row mb-4">
+    <div class="col-12 d-flex justify-content-between">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Назад
+        </a>
+        <div>
+            <a href="{% url 'export_tech_excel' date_str %}" class="btn btn-success me-2">
+                <i class="bi bi-file-earmark-excel me-2"></i>Экспорт
+            </a>
+            {% if can_edit %}
+            <button class="btn btn-outline-danger me-2" onclick="deleteTechDay()">
+                <i class="bi bi-trash me-2"></i>Удалить
+            </button>
+            <a href="{% url 'equipment_report_edit' date_str %}" class="btn btn-primary btn-lg">
+                <i class="bi bi-pencil me-2"></i>Редактировать
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Вкладки -->
+<ul class="nav nav-tabs mb-3" id="techTab" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="day-tab" data-bs-toggle="tab" data-bs-target="#day-content" type="button" role="tab">
+            <i class="bi bi-calendar-day me-2"></i>За день
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="season-tab" data-bs-toggle="tab" data-bs-target="#season-content" type="button" role="tab">
+            <i class="bi bi-calendar-range me-2"></i>Итого за сезон
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="techTabContent">
+    <!-- Вкладка за день -->
+    <div class="tab-pane fade show active" id="day-content" role="tabpanel">
+        
+<!-- Таблица техники -->
+<div class="card">
+    <div class="card-header">
+        <h4 class="mb-0"><i class="bi bi-truck me-2"></i>Отчёт по технике за {{ date_str }}</h4>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover mb-0 tech-table" style="font-size: 0.7rem;">
+                <thead class="table-light">
+                    <tr class="text-center">
+                        <th rowspan="3" class="align-middle">Учр.</th>
+                        <th rowspan="3" class="align-middle" style="width: 25px;">Район</th>
+                        
+                        <th colspan="2">П/М</th>
+                        <th colspan="2">Керхер+МКМ<br>(керхер)</th>
+                        <th colspan="2">Илосос</th>
+                        <th colspan="4">Скандия</th>
+                        
+                        <th colspan="4">ВПМ, МКМ, ВКМ, СВИППЕР</th>
+                        
+                        <th colspan="4">Л/п+ПУМА</th>
+                        <th colspan="2">МТЗ</th>
+                        <th colspan="2">Погр.</th>
+                        <th colspan="2">Грейдер</th>
+                        <th colspan="2">КДМ</th>
+                        
+                        <th colspan="5">С/С 1 см.</th>
+                        <th colspan="5">С/С 2 см.</th>
+                        <th colspan="2">Итого<br>кол.</th>
+                    </tr>
+                    <tr class="text-center">
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th>тн</th>
+                        <th rowspan="2">1<br>см</th>
+                        <th rowspan="2">2<br>см</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">1<br>см.</th>
+                        <th rowspan="2">2<br>см.</th>
+                        <th rowspan="2">кол</th>
+                        <th rowspan="2">прив</th>
+                        <th rowspan="2">м³</th>
+                        <th>м³<br>снег</th>
+                        <th>тн</th>
+                        <th rowspan="2">кол</th>
+                        <th rowspan="2">прив</th>
+                        <th rowspan="2">м³</th>
+                        <th>м³<br>снег</th>
+                        <th>тн</th>
+                        <th rowspan="2">1 см</th>
+                        <th rowspan="2">2 см</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for org in tech_data.orgs %}
+                        {% if org.has_districts %}
+                            <!-- Центральный район -->
+                            <tr class="district-Ц">
+                                <td rowspan="3" class="align-middle fw-bold">{{ org.short_name }}</td>
+                                <td class="text-center district-label">Ц</td>
+                                {% with d=org.districts.Ц %}
+                                <td class="text-end">{{ d.pm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_tn|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_tn|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_1sm|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_2sm|format_number }}</td>
+                                {% endwith %}
+                            </tr>
+                            <!-- Железнодорожный район -->
+                            <tr class="district-Ж">
+                                <td class="text-center district-label">Ж</td>
+                                {% with d=org.districts.Ж %}
+                                <td class="text-end">{{ d.pm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_tn|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_tn|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_1sm|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_2sm|format_number }}</td>
+                                {% endwith %}
+                            </tr>
+                            <!-- Заельцовский район -->
+                            <tr class="district-З">
+                                <td class="text-center district-label">З</td>
+                                {% with d=org.districts.З %}
+                                <td class="text-end">{{ d.pm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_tn|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_tn|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_1sm|format_number }}</td>
+                                <td class="text-end fw-bold">{{ d.total_2sm|format_number }}</td>
+                                {% endwith %}
+                            </tr>
+                        {% else %}
+                            {% with d=org.data %}
+                            <tr>
+                                <td class="align-middle fw-bold">{{ org.short_name }}</td>
+                                <td class="text-center">-</td>
+                                <td class="text-end">{{ d.pm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kerher_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.ilosos_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.skandia_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.vpm_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_1|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.lp_puma_tn_2|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.mtz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.pogruz_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.greider_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_1sm|format_number }}</td>
+                                <td class="text-end">{{ d.kdm_2sm|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss1_tn|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_kol|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_priv|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_m3_sneg|format_number }}</td>
+                                <td class="text-end">{{ d.ss2_tn|format_number }}</td>
+                                {% with total_1sm=d.pm_1sm|add:d.kerher_1sm|add:d.ilosos_1sm|add:d.skandia_1sm|add:d.vpm_1sm|add:d.lp_puma_1sm|add:d.mtz_1sm|add:d.pogruz_1sm|add:d.greider_1sm|add:d.kdm_1sm|add:d.ss1_kol %}
+                                {% with total_2sm=d.pm_2sm|add:d.kerher_2sm|add:d.ilosos_2sm|add:d.skandia_2sm|add:d.vpm_2sm|add:d.lp_puma_2sm|add:d.mtz_2sm|add:d.pogruz_2sm|add:d.greider_2sm|add:d.kdm_2sm|add:d.ss2_kol %}
+                                <td class="text-end fw-bold">{{ total_1sm|format_number }}</td>
+                                <td class="text-end fw-bold">{{ total_2sm|format_number }}</td>
+                                {% endwith %}
+                                {% endwith %}
+                            </tr>
+                            {% endwith %}
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <!-- Общий итог -->
+                    <tr class="table-success fw-bold">
+                        <td colspan="2" class="text-end">ВСЕГО:</td>
+                        <td class="text-end">{{ totals.pm_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.pm_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.kerher_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.kerher_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.ilosos_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.ilosos_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.skandia_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.skandia_tn_1|format_number }}</td>
+                        <td class="text-end">{{ totals.skandia_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.skandia_tn_2|format_number }}</td>
+                        <td class="text-end">{{ totals.vpm_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.vpm_tn|format_number }}</td>
+                        <td class="text-end">{{ totals.vpm_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.vpm_tn_2|format_number }}</td>
+                        <td class="text-end">{{ totals.lp_puma_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.lp_puma_tn_1|format_number }}</td>
+                        <td class="text-end">{{ totals.lp_puma_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.lp_puma_tn_2|format_number }}</td>
+                        <td class="text-end">{{ totals.mtz_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.mtz_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.pogruz_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.pogruz_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.greider_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.greider_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.kdm_1sm|format_number }}</td>
+                        <td class="text-end">{{ totals.kdm_2sm|format_number }}</td>
+                        <td class="text-end">{{ totals.ss1_kol|format_number }}</td>
+                        <td class="text-end">{{ totals.ss1_priv|format_number }}</td>
+                        <td class="text-end">{{ totals.ss1_m3|format_number }}</td>
+                        <td class="text-end">{{ totals.ss1_m3_sneg|format_number }}</td>
+                        <td class="text-end">{{ totals.ss1_tn|format_number }}</td>
+                        <td class="text-end">{{ totals.ss2_kol|format_number }}</td>
+                        <td class="text-end">{{ totals.ss2_priv|format_number }}</td>
+                        <td class="text-end">{{ totals.ss2_m3|format_number }}</td>
+                        <td class="text-end">{{ totals.ss2_m3_sneg|format_number }}</td>
+                        <td class="text-end">{{ totals.ss2_tn|format_number }}</td>
+                        <td class="text-end fw-bold">{{ totals.total_1sm|format_number }}</td>
+                        <td class="text-end fw-bold">{{ totals.total_2sm|format_number }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Дополнительные данные: УРД и Накопительно -->
+<div class="row mt-4">
+    <!-- Левый блок: УРД -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-light py-2">
+                <h6 class="mb-0 fw-bold">Дополнительные данные</h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered table-sm mb-0" style="font-size: 0.75rem;">
+                    <tbody>
+                        <tr>
+                            <td class="fw-bold" style="width: 40%;">УРД</td>
+                            <td class="text-end">{{ extra.urd|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">деж</td>
+                            <td class="text-end">{{ extra.dezh|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">бул.</td>
+                            <td class="text-end">{{ extra.bul|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">привл.тех.</td>
+                            <td class="text-end">{{ extra.privl_teh|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">с/п</td>
+                            <td class="text-end">{{ extra.sp|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">П/Р</td>
+                            <td class="text-end">{{ extra.pr|format_number }}</td>
+                        </tr>
+                        <tr class="table-success">
+                            <td class="fw-bold">ВСЕГО техники</td>
+                            <td class="text-end fw-bold">{{ total_tech|format_number }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Правый блок: Накопительно -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-light py-2">
+                <h6 class="mb-0 fw-bold">Накопительно:</h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered table-sm mb-0" style="font-size: 0.75rem;">
+                    <thead class="table-light">
+                        <tr class="text-center">
+                            <th>Показатель</th>
+                            <th>За день</th>
+                            <th>Ед.</th>
+                            <th>Накопительно</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="fw-bold">Вывоз мусора</td>
+                            <td class="text-end">{{ accumulated.musor_m3_daily|format_number }}</td>
+                            <td class="text-center">м³</td>
+                            <td class="text-end fw-bold">{{ accumulated.musor_m3_accumulated|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Текущий ремонт</td>
+                            <td class="text-end">{{ extra.remont_m2_daily|format_number }}</td>
+                            <td class="text-center">м²</td>
+                            <td class="text-end fw-bold">{{ accumulated.remont_m2_accumulated|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Высыпано реагента</td>
+                            <td class="text-end">{{ extra.reagent_tn_daily|format_number }}</td>
+                            <td class="text-center">тн</td>
+                            <td class="text-end fw-bold">{{ accumulated.reagent_tn_accumulated|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Высыпано ПГМ</td>
+                            <td class="text-end">{{ extra.pgm_tn_daily|format_number }}</td>
+                            <td class="text-center">тн</td>
+                            <td class="text-end fw-bold">{{ accumulated.pgm_tn_accumulated|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Вывезено снега</td>
+                            <td class="text-end">{{ accumulated.sneg_m3_daily|format_number }}</td>
+                            <td class="text-center">м³</td>
+                            <td class="text-end fw-bold">{{ accumulated.sneg_m3_accumulated|format_number }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Вывезено грязи</td>
+                            <td class="text-end">{{ accumulated.gruz_tn_daily|format_number }}</td>
+                            <td class="text-center">тн</td>
+                            <td class="text-end fw-bold">{{ accumulated.gruz_tn_accumulated|format_number }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.tech-table th, .tech-table td {
+    padding: 0.25rem 0.5rem;
+    vertical-align: middle;
+    text-align: center;
+    white-space: nowrap;
+}
+.tech-table th {
+    font-size: 0.65rem;
+    font-weight: 600;
+    line-height: 1.1;
+    min-width: 50px;
+}
+.tech-table td {
+    font-size: 0.75rem;
+    min-width: 50px;
+    max-width: 120px;
+}
+.tech-table {
+    min-width: 100%;
+    width: auto;
+}
+.district-label {
+    font-weight: bold;
+    font-size: 0.75rem;
+}
+
+/* Scrollbar styling */
+.table-responsive::-webkit-scrollbar {
+    height: 10px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 5px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+</style>
+    </div>
+    
+    <!-- Вкладка за сезон -->
+    <div class="tab-pane fade" id="season-content" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h4 class="mb-0"><i class="bi bi-calendar-range me-2"></i>Итоги за сезон</h4>
+                {% if current_season %}
+                <small>{{ current_season.name }} ({{ current_season.start_date|date:"d.m.Y" }} - {{ current_season.end_date|date:"d.m.Y" }})</small>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if season_totals %}
+                <!-- Общие итоги -->
+                <h5 class="mb-3"><i class="bi bi-truck me-2"></i>Общие итоги по технике</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h3>{{ season_totals.total_tech|format_number }}</h3>
+                                <small>ВСЕГО техники</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h3 class="text-primary">{{ season_totals.ss_total|format_number }}</h3>
+                                <small class="text-muted">С/С (всего)</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h3 class="text-info">{{ season_totals.extra.total_urd|format_number }}</h3>
+                                <small class="text-muted">УРД</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h3 class="text-warning">{{ season_totals.extra.total_dezh|format_number }}</h3>
+                                <small class="text-muted">деж</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Детальная таблица по технике -->
+                <h5 class="mt-4 mb-3"><i class="bi bi-table me-2"></i>Детализация по видам техники</h5>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th rowspan="2">Вид техники</th>
+                                <th colspan="2" class="text-center">1 смена</th>
+                                <th colspan="2" class="text-center">2 смена</th>
+                                <th rowspan="2" class="text-end">Всего</th>
+                            </tr>
+                            <tr>
+                                <th class="text-end">кол</th>
+                                <th class="text-end">тн</th>
+                                <th class="text-end">кол</th>
+                                <th class="text-end">тн</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>П/М</td>
+                                <td class="text-end">{{ season_totals.totals.pm_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.pm_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.pm_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Керхер+МКМ</td>
+                                <td class="text-end">{{ season_totals.totals.kerher_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.kerher_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.kerher_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Илосос</td>
+                                <td class="text-end">{{ season_totals.totals.ilosos_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.ilosos_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.ilosos_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Скандия</td>
+                                <td class="text-end">{{ season_totals.totals.skandia_1sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.skandia_tn_1|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.skandia_2sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.skandia_tn_2|format_number }}</td>
+                                <td class="text-end fw-bold">{{ season_totals.skandia_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>ВПМ, МКМ, ВКМ, СВИППЕР</td>
+                                <td class="text-end">{{ season_totals.totals.vpm_mkm_vkm_svipper_1sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.vpm_mkm_vkm_svipper_tn|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.vpm_mkm_vkm_svipper_2sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.vpm_mkm_vkm_svipper_tn_2|format_number }}</td>
+                                <td class="text-end fw-bold">{{ season_totals.vpm_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Л/п+ПУМА</td>
+                                <td class="text-end">{{ season_totals.totals.lp_puma_1sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.lp_puma_tn_1|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.lp_puma_2sm|format_number }}</td>
+                                <td class="text-end">{{ season_totals.totals.lp_puma_tn_2|format_number }}</td>
+                                <td class="text-end fw-bold">{{ season_totals.lp_puma_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>МТЗ</td>
+                                <td class="text-end">{{ season_totals.totals.mtz_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.mtz_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.mtz_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Погрузчик</td>
+                                <td class="text-end">{{ season_totals.totals.pogruz_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.pogruz_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.pogruz_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>Грейдер</td>
+                                <td class="text-end">{{ season_totals.totals.greider_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.greider_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.greider_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td>КДМ</td>
+                                <td class="text-end">{{ season_totals.totals.kdm_1sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">{{ season_totals.totals.kdm_2sm|format_number }}</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.kdm_total|format_number }}</td>
+                            </tr>
+                            <tr class="table-info">
+                                <td colspan="6" class="fw-bold">Самосвалы (С/С)</td>
+                            </tr>
+                            <tr>
+                                <td class="ps-4">С/С 1 см. (количество)</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.ss1_total|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td class="ps-4">С/С 2 см. (количество)</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.ss2_total|format_number }}</td>
+                            </tr>
+                            <tr class="table-success">
+                                <td class="fw-bold">Всего самосвалов</td>
+                                <td class="text-end" colspan="4">-</td>
+                                <td class="text-end fw-bold">{{ season_totals.ss_total|format_number }}</td>
+                            </tr>
+                            <tr class="table-primary">
+                                <td class="fw-bold">ВСЕГО техники</td>
+                                <td class="text-end fw-bold" colspan="2">{{ season_totals.total_1sm|format_number }}</td>
+                                <td class="text-end fw-bold" colspan="2">{{ season_totals.total_2sm|format_number }}</td>
+                                <td class="text-end fw-bold">{{ season_totals.total_1sm|add:season_totals.total_2sm|format_number }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Дополнительные показатели -->
+                <h5 class="mt-4 mb-3"><i class="bi bi-clipboard-data me-2"></i>Дополнительные показатели за сезон</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-success">{{ season_totals.extra.total_musor|format_number }}</h4>
+                                <small class="text-muted">Вывоз мусора (м³)</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-info">{{ season_totals.extra.total_sneg|format_number }}</h4>
+                                <small class="text-muted">Вывоз снега (м³)</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-warning">{{ season_totals.extra.total_gruz|format_number }}</h4>
+                                <small class="text-muted">Вывоз грязи (тн)</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h4 class="text-primary">{{ season_totals.extra.total_reagent|format_number }}</h4>
+                                <small class="text-muted">Реагент (тн)</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-calendar-x display-4"></i>
+                    <p class="mt-3">Нет активного сезона или данные отсутствуют</p>
+                    {% if is_admin or is_moderator %}
+                    <a href="{% url 'seasons_list' %}" class="btn btn-outline-success">
+                        <i class="bi bi-gear me-2"></i>Управление сезонами
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function deleteTechDay() {
+    if (!confirm('Удалить все данные по технике за {{ date_str }}?\n\nЭто действие нельзя отменить!')) {
+        return;
+    }
+    
+    fetch('{% url "delete_tech_day" date_str %}', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.href = data.redirect || '/';
+        } else {
+            alert('Ошибка: ' + data.message);
+        }
+    })
+    .catch(e => alert('Ошибка удаления'));
+}
+</script>
+{% endblock %}

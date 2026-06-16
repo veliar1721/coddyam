@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: yamoch_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: yamoch_remont
+      POSTGRES_USER: yamoch_user
+      POSTGRES_PASSWORD: yamoch_pass_2026
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Раскомментируйте следующую строку, если нужно инициализировать БД из дампа backup_db.sql
+      # - ./backup_db.sql:/docker-entrypoint-initdb.d/01_backup.sql:ro
+    # порт БД НЕ прокидывается наружу — только внутри docker-сети
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yamoch_user -d yamoch_remont"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: yamoch_web
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=yamoch_remont
+      - DB_USER=yamoch_user
+      - DB_PASSWORD=yamoch_pass_2026
+      - DJANGO_SETTINGS_MODULE=yamoch_remont.settings
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - static_files:/app/staticfiles
+
+  nginx:
+    image: nginx:alpine
+    container_name: yamoch_nginx
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_files:/app/staticfiles:ro
+    depends_on:
+      - web
+
+volumes:
+  postgres_data:
+  static_files:

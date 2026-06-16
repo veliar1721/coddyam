@@ -1,0 +1,267 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Архив отчётов{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div>
+        <h1 class="page-title mb-0">Архив отчётов</h1>
+        <div class="page-subtitle">Даты с данными по ямочному ремонту и технике</div>
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>На дашборд
+        </a>
+        {% if can_delete %}
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSelectedReports()">
+            <i class="bi bi-trash me-1"></i>Удалить выбранные
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+{% if can_delete %}
+<div class="report-tip mb-4">
+    <i class="bi bi-info-circle-fill"></i>
+    <div>
+        <strong>Подсказка:</strong> отметьте одну или несколько дат в таблице и удалите их одной кнопкой.
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0 fw-bold">Все даты с данными</h5>
+        {% if can_delete %}
+        <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="selectAllReports" onchange="toggleAllReports(this)">
+            <label class="form-check-label" for="selectAllReports">Выбрать всё</label>
+        </div>
+        {% endif %}
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        {% if can_delete %}
+                        <th class="text-center" style="width: 48px;">
+                            <input class="form-check-input" type="checkbox" id="selectAllReportsHeader" onchange="toggleAllReports(this)">
+                        </th>
+                        {% endif %}
+                        <th>Дата</th>
+                        <th>Кв. метры</th>
+                        <th>Тонны</th>
+                        <th>Техника</th>
+                        <th>Мусор</th>
+                        <th class="text-end">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in all_dates %}
+                    <tr>
+                        {% if can_delete %}
+                        <td class="text-center">
+                            <input class="form-check-input report-select" type="checkbox" value="{{ item.date_str }}">
+                        </td>
+                        {% endif %}
+                        <td class="fw-bold">{{ item.date_str }}</td>
+                        <td>{{ item.kv_m|format_number }} кв.м</td>
+                        <td>{{ item.tons|format_number }} т</td>
+                        <td>
+                            {% if item.has_tech %}
+                            <span class="badge bg-success">Есть данные</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Нет данных</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.has_garbage %}
+                            <span class="badge bg-warning text-dark">Есть данные</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Нет данных</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                {% if item.has_day %}
+                                <a href="{% url 'day_view' item.date_str %}" class="btn btn-outline-success">
+                                    <i class="bi bi-eye"></i> Ямочный
+                                </a>
+                                {% endif %}
+                                {% if item.has_tech %}
+                                <a href="{% url 'equipment_report_view' item.date_str %}" class="btn btn-outline-primary">
+                                    <i class="bi bi-truck"></i> Техника
+                                </a>
+                                {% endif %}
+                                {% if item.has_garbage %}
+                                <a href="{% url 'garbage_view' item.date_str %}" class="btn btn-outline-warning">
+                                    <i class="bi bi-trash3"></i> Мусор
+                                </a>
+                                {% endif %}
+                                {% if item.has_day %}
+                                <a href="{% url 'export_day_excel' item.date_str %}" class="btn btn-outline-info" title="Экспорт ямочного">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                                {% endif %}
+                                {% if item.has_tech %}
+                                <a href="{% url 'export_tech_excel' item.date_str %}" class="btn btn-outline-warning" title="Экспорт техники">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                                {% endif %}
+                                {% if can_delete %}
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-outline-danger btn-sm dropdown-toggle" data-bs-toggle="dropdown" title="Удалить отчёт">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><button class="dropdown-item" type="button" onclick="deleteReport('{{ item.date_str }}')">Удалить всё</button></li>
+                                        {% if item.has_day %}
+                                        <li><button class="dropdown-item" type="button" onclick="deleteReportPart('{{ item.date_str }}', 'day')">Только ямочный</button></li>
+                                        {% endif %}
+                                        {% if item.has_tech %}
+                                        <li><button class="dropdown-item" type="button" onclick="deleteReportPart('{{ item.date_str }}', 'tech')">Только технику</button></li>
+                                        {% endif %}
+                                        {% if item.has_garbage %}
+                                        <li><button class="dropdown-item" type="button" onclick="deleteReportPart('{{ item.date_str }}', 'garbage')">Только мусор</button></li>
+                                        {% endif %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{% if can_delete %}7{% else %}6{% endif %}" class="text-center py-4">
+                            <i class="bi bi-inbox display-4 text-muted"></i>
+                            <p class="text-muted mt-2 mb-0">Пока нет данных</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if can_delete %}
+<script>
+const deleteReportUrlTemplate = "{% url 'api_delete_report' '01.01.2000' %}";
+const deleteReportPartUrlTemplate = "{% url 'api_delete_report_part' '01.01.2000' %}";
+const deleteReportsUrl = "{% url 'api_delete_reports' %}";
+
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') : '';
+}
+
+function toggleAllReports(source) {
+    const checked = source ? source.checked : false;
+    const masterTop = document.getElementById('selectAllReports');
+    const masterHeader = document.getElementById('selectAllReportsHeader');
+
+    if (masterTop && masterTop !== source) {
+        masterTop.checked = checked;
+    }
+    if (masterHeader && masterHeader !== source) {
+        masterHeader.checked = checked;
+    }
+
+    document.querySelectorAll('.report-select').forEach(cb => {
+        cb.checked = checked;
+    });
+}
+
+function deleteReport(dateStr) {
+    if (!confirm('Удалить отчёт за ' + dateStr + '?\n\nЭто удалит все данные (ямочный ремонт и технику) за эту дату. Это действие нельзя отменить!')) {
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+    fetch(deleteReportUrlTemplate.replace('01.01.2000', dateStr), {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCsrfToken(),
+        },
+        body: formData,
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    })
+    .catch(() => alert('Ошибка удаления'));
+}
+
+function deleteReportPart(dateStr, kind) {
+    const labels = {'day': 'ямочный отчёт', 'tech': 'отчёт по технике', 'garbage': 'отчёт по мусору'};
+    const label = labels[kind] || kind;
+    if (!confirm('Удалить ' + label + ' за ' + dateStr + '?\n\nЭто действие нельзя отменить!')) {
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+    formData.append('kind', kind);
+
+    fetch(deleteReportPartUrlTemplate.replace('01.01.2000', dateStr), {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCsrfToken(),
+        },
+        body: formData,
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    })
+    .catch(() => alert('Ошибка удаления'));
+}
+
+function deleteSelectedReports() {
+    const selected = Array.from(document.querySelectorAll('.report-select:checked')).map(cb => cb.value);
+
+    if (selected.length === 0) {
+        alert('Выберите хотя бы один отчёт');
+        return;
+    }
+
+    if (!confirm('Удалить выбранные отчёты?\n\nБудут удалены все данные по выбранным датам. Это действие нельзя отменить!')) {
+        return;
+    }
+
+    const formData = new FormData();
+    selected.forEach(dateStr => formData.append('date_strs[]', dateStr));
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+    fetch(deleteReportsUrl, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCsrfToken(),
+        },
+        body: formData,
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    })
+    .catch(() => alert('Ошибка удаления'));
+}
+</script>
+{% endif %}
+{% endblock %}

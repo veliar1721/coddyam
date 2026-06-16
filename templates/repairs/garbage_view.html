@@ -1,0 +1,420 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Погрузка грязи — {{ date_str }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.garbage-table th, .garbage-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+    font-size: 0.82rem;
+}
+.garbage-table td.street-cell {
+    min-width: 130px;
+    max-width: 200px;
+    white-space: normal;
+}
+/* Shift 1 */
+.shift-header { background: #c5d9f7; font-weight: 600; }
+.shift-data-1 { background: #f0f5ff; }
+/* Shift 2 */
+.shift-header-2 { background: #f5d98e; font-weight: 600; }
+.shift-data-2 { background: #fffaf0; }
+/* Separator */
+.shift-separator { border-left: 3px solid #495057 !important; }
+.group-header { font-size: 0.75rem; }
+.col-label { font-size: 0.72rem; font-weight: 500; }
+.totals-row td { background: #e8f5e9 !important; font-weight: 600; }
+/* Summary cards */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.summary-card { background: #fff; border: 1px solid #e9ecef; border-radius: 8px; padding: 12px 16px; }
+.summary-card .label { font-size: 0.75rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
+.summary-card .value { font-size: 1.5rem; font-weight: 700; color: #212529; }
+.summary-card .unit { font-size: 0.8rem; color: #6c757d; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div class="d-flex align-items-end gap-2 flex-wrap">
+        {% if prev_date %}
+        <a href="{% url 'garbage_view' prev_date %}" class="btn btn-outline-secondary btn-nav"><i class="bi bi-chevron-left"></i></a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-nav disabled"><i class="bi bi-chevron-left"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="page-title mb-0">Погрузка грязи</h1>
+            <div class="page-subtitle">{{ date_str }}{% if current_season %} · {{ current_season.name }}{% endif %}</div>
+        </div>
+        {% if next_date %}
+        <a href="{% url 'garbage_view' next_date %}" class="btn btn-outline-secondary btn-nav"><i class="bi bi-chevron-right"></i></a>
+        {% else %}
+        {% if can_create %}
+        <a href="{% url 'garbage_edit' next_day %}" class="btn btn-outline-success btn-nav" title="Создать отчёт на следующий день"><i class="bi bi-plus-lg"></i></a>
+        {% endif %}
+        {% endif %}
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'day_view' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-clipboard-data me-1"></i>Ямочный
+        </a>
+        <a href="{% url 'equipment_report_view' date_str %}" class="btn btn-info btn-sm">
+            <i class="bi bi-truck me-1"></i>Техника
+        </a>
+        {% if can_edit or can_create %}
+        <a href="{% url 'garbage_edit' date_str %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Редактировать
+        </a>
+        {% endif %}
+        <a href="{% url 'export_garbage_excel' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+    </div>
+</div>
+
+{# Summary cards #}
+<div class="summary-grid mb-3">
+    <div class="summary-card">
+        <div class="label">Мойка а/дорог</div>
+        <div class="value">{{ col_totals.a_dorog.total|format_number }}<span class="unit"> км</span></div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Мойка тротуаров</div>
+        <div class="value">{{ col_totals.trot.total|format_number }}<span class="unit"> км</span></div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Мойка ДЗ</div>
+        <div class="value">{{ col_totals.znak.total|format_number }}<span class="unit"> шт</span></div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Подмет. тротуаров</div>
+        <div class="value">{{ col_totals.podmest.total|format_number }}<span class="unit"> км</span></div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Работников</div>
+        <div class="value">{{ col_totals.workers.total|format_number }}<span class="unit"> чел.</span></div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Очищено ООТ</div>
+        <div class="value">{{ col_totals.oot.total|format_number }}<span class="unit"> пог.м</span></div>
+    </div>
+</div>
+
+{# Tabs: table and detailed summary #}
+<ul class="nav nav-tabs mb-0 sticky-top bg-white" style="z-index: 1020; top: 0;" role="tablist">
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#table-tab">Таблица</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#summary-tab">Итоги</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#month-tab"><i class="bi bi-calendar-month me-1"></i>За месяц</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#season-tab"><i class="bi bi-calendar-range me-1"></i>За сезон</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#year-tab"><i class="bi bi-calendar me-1"></i>За год</a></li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane fade show active" id="table-tab">
+
+<div class="table-responsive">
+<table class="table table-bordered table-sm table-hover garbage-table">
+    <thead class="table-light">
+        <tr>
+            <th rowspan="3" colspan="2" class="align-middle text-center">Организация</th>
+            <th colspan="{{ cols|length }}" class="text-center shift-header"><i class="bi bi-sun me-1"></i>1 смена</th>
+            <th colspan="{{ cols|length }}" class="text-center shift-header-2 shift-separator"><i class="bi bi-moon me-1"></i>2 смена</th>
+        </tr>
+        <tr>
+            {% for group_name, group_keys in col_groups %}
+            <th colspan="{{ group_keys|length }}" class="text-center shift-header group-header">{{ group_name }}</th>
+            {% endfor %}
+            {% for group_name, group_keys in col_groups %}
+            <th colspan="{{ group_keys|length }}" class="text-center shift-header-2 group-header {% if forloop.first %}shift-separator{% endif %}">{{ group_name }}</th>
+            {% endfor %}
+        </tr>
+        <tr>
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <th colspan="2" class="text-center shift-header col-label">К+Парк</th>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <th class="text-center shift-header col-label">{{ col_label }}</th>
+            {% endif %}
+            {% endfor %}
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <th colspan="2" class="text-center shift-header-2 col-label">К+Парк</th>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <th class="text-center shift-header-2 col-label {% if forloop.first %}shift-separator{% endif %}">{{ col_label }}</th>
+            {% endif %}
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+            {% if row.entries %}
+            {% for entry in row.entries %}
+            <tr>
+                {% if forloop.first %}
+                    {% if row.organization.has_sub_rows %}
+                        {% if row.is_first_district %}
+                        <td rowspan="{{ row.view_org_rowspan }}" class="align-middle fw-bold" style="vertical-align:middle;">{{ row.organization.name }}</td>
+                        {% endif %}
+                        <td rowspan="{{ row.entries|length }}" class="text-center fw-bold align-middle">{{ row.district }}</td>
+                    {% else %}
+                        <td colspan="2" rowspan="{{ row.entries|length }}" class="fw-bold align-middle">{{ row.organization.name }}</td>
+                    {% endif %}
+                {% endif %}
+                {# Shift 1 #}
+                {% for col_key, col_label in cols %}
+                {% if col_key == 'street' %}<td class="street-cell shift-data-1">{{ entry.street_1 }}</td>
+                {% elif col_key == 'karmany' %}<td class="text-end shift-data-1" colspan="2">{{ entry|attr_s1_sum:'karmany,parkovok'|format_number }}</td>
+                {% elif col_key == 'parkovok' %}
+                {% else %}<td class="text-end shift-data-1">{{ entry|attr_s1:col_key|default:"" }}</td>
+                {% endif %}
+                {% endfor %}
+                {# Shift 2 #}
+                {% for col_key, col_label in cols %}
+                {% if col_key == 'street' %}<td class="street-cell shift-data-2 shift-separator">{{ entry.street_2 }}</td>
+                {% elif col_key == 'karmany' %}<td class="text-end shift-data-2" colspan="2">{{ entry|attr_s2_sum:'karmany,parkovok'|format_number }}</td>
+                {% elif col_key == 'parkovok' %}
+                {% else %}<td class="text-end shift-data-2">{{ entry|attr_s2:col_key|default:"" }}</td>
+                {% endif %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr>
+                {% if row.organization.has_sub_rows %}
+                    {% if row.is_first_district %}
+                    <td rowspan="{{ row.view_org_rowspan }}" class="align-middle text-muted" style="vertical-align:middle;">{{ row.organization.name }}</td>
+                    {% endif %}
+                    <td class="text-center text-muted">{{ row.district }}</td>
+                {% else %}
+                    <td colspan="2" class="text-muted">{{ row.organization.name }}</td>
+                {% endif %}
+                <td colspan="{{ cols|length }}"></td>
+                <td colspan="{{ cols|length }}" class="shift-separator"></td>
+            </tr>
+            {% endif %}
+        {% endfor %}
+    </tbody>
+    <tfoot class="table-light fw-bold">
+        <tr class="totals-row">
+            <td colspan="2" class="text-center">ИТОГО</td>
+            <td class="text-end"></td>
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <td class="text-end" colspan="2">{{ col_totals|get_item:'karmany_parkovok'|get_item:'s1'|format_number }}</td>
+            {% elif col_key == 'parkovok' %}
+            {% elif col_key != 'street' %}<td class="text-end">{{ col_totals|get_item:col_key|get_item:'s1'|format_number }}</td>
+            {% endif %}
+            {% endfor %}
+            <td class="text-end shift-separator"></td>
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <td class="text-end" colspan="2">{{ col_totals|get_item:'karmany_parkovok'|get_item:'s2'|format_number }}</td>
+            {% elif col_key == 'parkovok' %}
+            {% elif col_key != 'street' %}<td class="text-end">{{ col_totals|get_item:col_key|get_item:'s2'|format_number }}</td>
+            {% endif %}
+            {% endfor %}
+        </tr>
+    </tfoot>
+</table>
+</div>
+
+</div>
+<div class="tab-pane fade" id="summary-tab">
+
+<div class="card mt-3">
+    <div class="card-header"><h6 class="mb-0 fw-bold"><i class="bi bi-calculator me-2"></i>Сводные итоги за день (обе смены)</h6></div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Показатель</th>
+                    <th class="text-end">1 смена</th>
+                    <th class="text-end">2 смена</th>
+                    <th class="text-end fw-bold">Итого</th>
+                    <th>Ед. изм.</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>Мойка а/дорог</td><td class="text-end">{{ col_totals.a_dorog.s1|format_number }}</td><td class="text-end">{{ col_totals.a_dorog.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.a_dorog.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка тротуаров</td><td class="text-end">{{ col_totals.trot.s1|format_number }}</td><td class="text-end">{{ col_totals.trot.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.trot.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка ООТ</td><td class="text-end">{{ col_totals.oot_wash.s1|format_number }}</td><td class="text-end">{{ col_totals.oot_wash.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.oot_wash.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка карманов и парковок</td><td class="text-end">{{ col_totals.karmany_parkovok.s1|format_number }}</td><td class="text-end">{{ col_totals.karmany_parkovok.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.karmany_parkovok.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка дорожных знаков</td><td class="text-end">{{ col_totals.znak.s1|format_number }}</td><td class="text-end">{{ col_totals.znak.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.znak.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка остр. безопасности</td><td class="text-end">{{ col_totals.ostr.s1|format_number }}</td><td class="text-end">{{ col_totals.ostr.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.ostr.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка пеш. ограждений 2 гр.</td><td class="text-end">{{ col_totals.pesh_ogr.s1|format_number }}</td><td class="text-end">{{ col_totals.pesh_ogr.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.pesh_ogr.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка волны</td><td class="text-end">{{ col_totals.volna.s1|format_number }}</td><td class="text-end">{{ col_totals.volna.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.volna.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка джерси</td><td class="text-end">{{ col_totals.jersey.s1|format_number }}</td><td class="text-end">{{ col_totals.jersey.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.jersey.total|format_number }}</td><td>пог.м</td></tr>
+                <tr class="table-info"><td colspan="5" class="fw-bold">Очищено</td></tr>
+                <tr><td>Очищено дорог</td><td class="text-end">{{ col_totals.dorog_och.s1|format_number }}</td><td class="text-end">{{ col_totals.dorog_och.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.dorog_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено тротуаров</td><td class="text-end">{{ col_totals.trot_och.s1|format_number }}</td><td class="text-end">{{ col_totals.trot_och.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.trot_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено ООТ</td><td class="text-end">{{ col_totals.oot.s1|format_number }}</td><td class="text-end">{{ col_totals.oot.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.oot.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено парковок</td><td class="text-end">{{ col_totals.parkings.s1|format_number }}</td><td class="text-end">{{ col_totals.parkings.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.parkings.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено остр. безопасности</td><td class="text-end">{{ col_totals.ostr_b.s1|format_number }}</td><td class="text-end">{{ col_totals.ostr_b.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.ostr_b.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено пеш. переходов</td><td class="text-end">{{ col_totals.pesh_ogr_och.s1|format_number }}</td><td class="text-end">{{ col_totals.pesh_ogr_och.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.pesh_ogr_och.total|format_number }}</td><td>м.п.</td></tr>
+                <tr><td>Ветки</td><td class="text-end">{{ col_totals.vetki_m3.s1|format_number }}</td><td class="text-end">{{ col_totals.vetki_m3.s2|format_number }}</td><td class="text-end fw-bold">{{ col_totals.vetki_m3.total|format_number }}</td><td>м3</td></tr>
+                <tr class="table-success fw-bold"><td>Работники</td><td class="text-end">{{ col_totals.workers.s1|format_number }}</td><td class="text-end">{{ col_totals.workers.s2|format_number }}</td><td class="text-end">{{ col_totals.workers.total|format_number }}</td><td>чел.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</div>
+
+{# --- Macro for period summary table --- #}
+{% for tab_id, tab_totals, tab_days, tab_title in period_tabs %}
+{% empty %}
+{# rendered inline below #}
+{% endfor %}
+
+<div class="tab-pane fade" id="month-tab">
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-calendar-month me-2"></i>Итог за месяц — {{ month_label }}</h6>
+        <span class="badge bg-primary">{{ month_days }} дн. с данными</span>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+                <tr><th>Показатель</th><th class="text-end">1 смена</th><th class="text-end">2 смена</th><th class="text-end fw-bold">Итого</th><th>Ед. изм.</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Мойка а/дорог</td><td class="text-end">{{ month_totals.a_dorog.s1|format_number }}</td><td class="text-end">{{ month_totals.a_dorog.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.a_dorog.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка тротуаров</td><td class="text-end">{{ month_totals.trot.s1|format_number }}</td><td class="text-end">{{ month_totals.trot.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.trot.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка ООТ</td><td class="text-end">{{ month_totals.oot_wash.s1|format_number }}</td><td class="text-end">{{ month_totals.oot_wash.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.oot_wash.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка карманов и парковок</td><td class="text-end">{{ month_totals.karmany_parkovok.s1|format_number }}</td><td class="text-end">{{ month_totals.karmany_parkovok.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.karmany_parkovok.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка дорожных знаков</td><td class="text-end">{{ month_totals.znak.s1|format_number }}</td><td class="text-end">{{ month_totals.znak.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.znak.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка остр. безопасности</td><td class="text-end">{{ month_totals.ostr.s1|format_number }}</td><td class="text-end">{{ month_totals.ostr.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.ostr.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка пеш. ограждений 2 гр.</td><td class="text-end">{{ month_totals.pesh_ogr.s1|format_number }}</td><td class="text-end">{{ month_totals.pesh_ogr.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.pesh_ogr.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка волны</td><td class="text-end">{{ month_totals.volna.s1|format_number }}</td><td class="text-end">{{ month_totals.volna.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.volna.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка джерси</td><td class="text-end">{{ month_totals.jersey.s1|format_number }}</td><td class="text-end">{{ month_totals.jersey.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.jersey.total|format_number }}</td><td>пог.м</td></tr>
+                <tr class="table-info"><td colspan="5" class="fw-bold">Очищено</td></tr>
+                <tr><td>Очищено дорог</td><td class="text-end">{{ month_totals.dorog_och.s1|format_number }}</td><td class="text-end">{{ month_totals.dorog_och.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.dorog_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено тротуаров</td><td class="text-end">{{ month_totals.trot_och.s1|format_number }}</td><td class="text-end">{{ month_totals.trot_och.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.trot_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено ООТ</td><td class="text-end">{{ month_totals.oot.s1|format_number }}</td><td class="text-end">{{ month_totals.oot.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.oot.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено парковок</td><td class="text-end">{{ month_totals.parkings.s1|format_number }}</td><td class="text-end">{{ month_totals.parkings.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.parkings.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено остр. безопасности</td><td class="text-end">{{ month_totals.ostr_b.s1|format_number }}</td><td class="text-end">{{ month_totals.ostr_b.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.ostr_b.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено пеш. переходов</td><td class="text-end">{{ month_totals.pesh_ogr_och.s1|format_number }}</td><td class="text-end">{{ month_totals.pesh_ogr_och.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.pesh_ogr_och.total|format_number }}</td><td>м.п.</td></tr>
+                <tr><td>Ветки</td><td class="text-end">{{ month_totals.vetki_m3.s1|format_number }}</td><td class="text-end">{{ month_totals.vetki_m3.s2|format_number }}</td><td class="text-end fw-bold">{{ month_totals.vetki_m3.total|format_number }}</td><td>м3</td></tr>
+                <tr class="table-success fw-bold"><td>Работники</td><td class="text-end">{{ month_totals.workers.s1|format_number }}</td><td class="text-end">{{ month_totals.workers.s2|format_number }}</td><td class="text-end">{{ month_totals.workers.total|format_number }}</td><td>чел.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</div>
+
+<div class="tab-pane fade" id="season-tab">
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-calendar-range me-2"></i>Итог за сезон{% if current_season %} — {{ current_season.name }}{% endif %}</h6>
+        <span class="badge bg-success">{{ season_days }} дн. с данными</span>
+    </div>
+    <div class="card-body p-0">
+        {% if current_season %}
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+                <tr><th>Показатель</th><th class="text-end">1 смена</th><th class="text-end">2 смена</th><th class="text-end fw-bold">Итого</th><th>Ед. изм.</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Мойка а/дорог</td><td class="text-end">{{ season_totals.a_dorog.s1|format_number }}</td><td class="text-end">{{ season_totals.a_dorog.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.a_dorog.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка тротуаров</td><td class="text-end">{{ season_totals.trot.s1|format_number }}</td><td class="text-end">{{ season_totals.trot.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.trot.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка ООТ</td><td class="text-end">{{ season_totals.oot_wash.s1|format_number }}</td><td class="text-end">{{ season_totals.oot_wash.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.oot_wash.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка карманов и парковок</td><td class="text-end">{{ season_totals.karmany_parkovok.s1|format_number }}</td><td class="text-end">{{ season_totals.karmany_parkovok.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.karmany_parkovok.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка дорожных знаков</td><td class="text-end">{{ season_totals.znak.s1|format_number }}</td><td class="text-end">{{ season_totals.znak.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.znak.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка остр. безопасности</td><td class="text-end">{{ season_totals.ostr.s1|format_number }}</td><td class="text-end">{{ season_totals.ostr.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.ostr.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка пеш. ограждений 2 гр.</td><td class="text-end">{{ season_totals.pesh_ogr.s1|format_number }}</td><td class="text-end">{{ season_totals.pesh_ogr.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.pesh_ogr.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка волны</td><td class="text-end">{{ season_totals.volna.s1|format_number }}</td><td class="text-end">{{ season_totals.volna.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.volna.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка джерси</td><td class="text-end">{{ season_totals.jersey.s1|format_number }}</td><td class="text-end">{{ season_totals.jersey.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.jersey.total|format_number }}</td><td>пог.м</td></tr>
+                <tr class="table-info"><td colspan="5" class="fw-bold">Очищено</td></tr>
+                <tr><td>Очищено дорог</td><td class="text-end">{{ season_totals.dorog_och.s1|format_number }}</td><td class="text-end">{{ season_totals.dorog_och.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.dorog_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено тротуаров</td><td class="text-end">{{ season_totals.trot_och.s1|format_number }}</td><td class="text-end">{{ season_totals.trot_och.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.trot_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено ООТ</td><td class="text-end">{{ season_totals.oot.s1|format_number }}</td><td class="text-end">{{ season_totals.oot.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.oot.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено парковок</td><td class="text-end">{{ season_totals.parkings.s1|format_number }}</td><td class="text-end">{{ season_totals.parkings.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.parkings.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено остр. безопасности</td><td class="text-end">{{ season_totals.ostr_b.s1|format_number }}</td><td class="text-end">{{ season_totals.ostr_b.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.ostr_b.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено пеш. переходов</td><td class="text-end">{{ season_totals.pesh_ogr_och.s1|format_number }}</td><td class="text-end">{{ season_totals.pesh_ogr_och.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.pesh_ogr_och.total|format_number }}</td><td>м.п.</td></tr>
+                <tr><td>Ветки</td><td class="text-end">{{ season_totals.vetki_m3.s1|format_number }}</td><td class="text-end">{{ season_totals.vetki_m3.s2|format_number }}</td><td class="text-end fw-bold">{{ season_totals.vetki_m3.total|format_number }}</td><td>м3</td></tr>
+                <tr class="table-success fw-bold"><td>Работники</td><td class="text-end">{{ season_totals.workers.s1|format_number }}</td><td class="text-end">{{ season_totals.workers.s2|format_number }}</td><td class="text-end">{{ season_totals.workers.total|format_number }}</td><td>чел.</td></tr>
+            </tbody>
+        </table>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+            <i class="bi bi-calendar-x display-4"></i>
+            <p class="mt-2">Нет активного сезона для этой даты</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+<div class="tab-pane fade" id="year-tab">
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-calendar me-2"></i>Итог за {{ year_label }} год</h6>
+        <span class="badge bg-warning text-dark">{{ year_days }} дн. с данными</span>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+                <tr><th>Показатель</th><th class="text-end">1 смена</th><th class="text-end">2 смена</th><th class="text-end fw-bold">Итого</th><th>Ед. изм.</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Мойка а/дорог</td><td class="text-end">{{ year_totals.a_dorog.s1|format_number }}</td><td class="text-end">{{ year_totals.a_dorog.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.a_dorog.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка тротуаров</td><td class="text-end">{{ year_totals.trot.s1|format_number }}</td><td class="text-end">{{ year_totals.trot.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.trot.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Мойка ООТ</td><td class="text-end">{{ year_totals.oot_wash.s1|format_number }}</td><td class="text-end">{{ year_totals.oot_wash.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.oot_wash.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка карманов и парковок</td><td class="text-end">{{ year_totals.karmany_parkovok.s1|format_number }}</td><td class="text-end">{{ year_totals.karmany_parkovok.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.karmany_parkovok.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка дорожных знаков</td><td class="text-end">{{ year_totals.znak.s1|format_number }}</td><td class="text-end">{{ year_totals.znak.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.znak.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка остр. безопасности</td><td class="text-end">{{ year_totals.ostr.s1|format_number }}</td><td class="text-end">{{ year_totals.ostr.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.ostr.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Мойка пеш. ограждений 2 гр.</td><td class="text-end">{{ year_totals.pesh_ogr.s1|format_number }}</td><td class="text-end">{{ year_totals.pesh_ogr.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.pesh_ogr.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка волны</td><td class="text-end">{{ year_totals.volna.s1|format_number }}</td><td class="text-end">{{ year_totals.volna.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.volna.total|format_number }}</td><td>пог.м</td></tr>
+                <tr><td>Мойка джерси</td><td class="text-end">{{ year_totals.jersey.s1|format_number }}</td><td class="text-end">{{ year_totals.jersey.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.jersey.total|format_number }}</td><td>пог.м</td></tr>
+                <tr class="table-info"><td colspan="5" class="fw-bold">Очищено</td></tr>
+                <tr><td>Очищено дорог</td><td class="text-end">{{ year_totals.dorog_och.s1|format_number }}</td><td class="text-end">{{ year_totals.dorog_och.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.dorog_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено тротуаров</td><td class="text-end">{{ year_totals.trot_och.s1|format_number }}</td><td class="text-end">{{ year_totals.trot_och.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.trot_och.total|format_number }}</td><td>км</td></tr>
+                <tr><td>Очищено ООТ</td><td class="text-end">{{ year_totals.oot.s1|format_number }}</td><td class="text-end">{{ year_totals.oot.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.oot.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено парковок</td><td class="text-end">{{ year_totals.parkings.s1|format_number }}</td><td class="text-end">{{ year_totals.parkings.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.parkings.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено остр. безопасности</td><td class="text-end">{{ year_totals.ostr_b.s1|format_number }}</td><td class="text-end">{{ year_totals.ostr_b.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.ostr_b.total|format_number }}</td><td>шт</td></tr>
+                <tr><td>Очищено пеш. переходов</td><td class="text-end">{{ year_totals.pesh_ogr_och.s1|format_number }}</td><td class="text-end">{{ year_totals.pesh_ogr_och.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.pesh_ogr_och.total|format_number }}</td><td>м.п.</td></tr>
+                <tr><td>Ветки</td><td class="text-end">{{ year_totals.vetki_m3.s1|format_number }}</td><td class="text-end">{{ year_totals.vetki_m3.s2|format_number }}</td><td class="text-end fw-bold">{{ year_totals.vetki_m3.total|format_number }}</td><td>м3</td></tr>
+                <tr class="table-success fw-bold"><td>Работники</td><td class="text-end">{{ year_totals.workers.s1|format_number }}</td><td class="text-end">{{ year_totals.workers.s2|format_number }}</td><td class="text-end">{{ year_totals.workers.total|format_number }}</td><td>чел.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</div>
+
+</div>
+
+<script>
+var summaryData = {
+    'table-tab': {a_dorog: '{{ col_totals.a_dorog.total|format_number }}', trot: '{{ col_totals.trot.total|format_number }}', znak: '{{ col_totals.znak.total|format_number }}', podmest: '{{ col_totals.podmest.total|format_number }}', workers: '{{ col_totals.workers.total|format_number }}', oot: '{{ col_totals.oot.total|format_number }}'},
+    'summary-tab': {a_dorog: '{{ col_totals.a_dorog.total|format_number }}', trot: '{{ col_totals.trot.total|format_number }}', znak: '{{ col_totals.znak.total|format_number }}', podmest: '{{ col_totals.podmest.total|format_number }}', workers: '{{ col_totals.workers.total|format_number }}', oot: '{{ col_totals.oot.total|format_number }}'},
+    'month-tab': {a_dorog: '{{ month_totals.a_dorog.total|format_number }}', trot: '{{ month_totals.trot.total|format_number }}', znak: '{{ month_totals.znak.total|format_number }}', podmest: '{{ month_totals.podmest.total|format_number }}', workers: '{{ month_totals.workers.total|format_number }}', oot: '{{ month_totals.oot.total|format_number }}'},
+    'season-tab': {a_dorog: '{{ season_totals.a_dorog.total|format_number }}', trot: '{{ season_totals.trot.total|format_number }}', znak: '{{ season_totals.znak.total|format_number }}', podmest: '{{ season_totals.podmest.total|format_number }}', workers: '{{ season_totals.workers.total|format_number }}', oot: '{{ season_totals.oot.total|format_number }}'},
+    'year-tab': {a_dorog: '{{ year_totals.a_dorog.total|format_number }}', trot: '{{ year_totals.trot.total|format_number }}', znak: '{{ year_totals.znak.total|format_number }}', podmest: '{{ year_totals.podmest.total|format_number }}', workers: '{{ year_totals.workers.total|format_number }}', oot: '{{ year_totals.oot.total|format_number }}'}
+};
+document.querySelectorAll('.nav-tabs .nav-link').forEach(function(link) {
+    link.addEventListener('shown.bs.tab', function(e) {
+        var tabs = document.querySelector('.nav-tabs');
+        if (tabs) {
+            window.scrollTo(0, tabs.offsetTop);
+        }
+        var tabId = e.target.getAttribute('href').substring(1);
+        var data = summaryData[tabId];
+        if (data) {
+            var cards = document.querySelectorAll('.summary-card');
+            var keys = ['a_dorog', 'trot', 'znak', 'podmest', 'workers', 'oot'];
+            cards.forEach(function(card, i) {
+                if (keys[i] && data[keys[i]] !== undefined) {
+                    var valEl = card.querySelector('.value');
+                    var unit = valEl.querySelector('.unit');
+                    var unitText = unit ? unit.outerHTML : '';
+                    valEl.innerHTML = (data[keys[i]] || '') + unitText;
+                }
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

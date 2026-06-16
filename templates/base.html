@@ -1,0 +1,296 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ГКУ НСО ЦОДД{% endblock %}</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Навигация -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'index' %}">
+                <img src="{% static 'images/logo.png' %}" alt="ЦОДД" height="32" class="me-2">ЦОДД
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'index' %}">
+                            <i class="bi bi-bar-chart-line me-1"></i>Статистика
+                        </a>
+                    </li>
+                    {% if can_create %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'tables' %}">
+                            <i class="bi bi-table me-1"></i>Таблицы
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'reports_list' %}">
+                            <i class="bi bi-archive me-1"></i>Архив
+                        </a>
+                    </li>
+                    {% if is_admin or is_moderator %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'organizations' %}">
+                            <i class="bi bi-building me-1"></i>Организации
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'seasons_list' %}">
+                            <i class="bi bi-calendar-range me-1"></i>Сезоны
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if is_admin %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'user_management' %}">
+                            <i class="bi bi-people me-1"></i>Пользователи
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'admin:index' %}">
+                            <i class="bi bi-gear-fill me-1"></i>Админка
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <button class="btn nav-link d-flex align-items-center gap-1 border-0 bg-transparent"
+                                id="animToggleBtn" onclick="toggleAnimations()"
+                                style="color:rgba(255,255,255,0.85); font-size:0.875rem; font-weight:500;">
+                            <i class="bi bi-stars" id="animIcon"></i>
+                            <span id="animLabel">Анимации</span>
+                        </button>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle me-1"></i>{{ user.username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li class="dropdown-item-text text-muted small px-3">
+                                {% if is_admin %}Администратор{% elif is_moderator %}Модератор{% elif is_operator %}Оператор{% else %}Пользователь{% endif %}
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="{% url 'logout' %}" class="m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Выйти</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Сообщения -->
+    {% if messages %}
+    <div class="alert-floating">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Основной контент -->
+    <main class="container-fluid py-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="container">
+            <div class="d-flex justify-content-center flex-wrap">
+                {% if is_admin %}
+                    <!-- Админ - всё -->
+                    <a href="{% url 'index' %}" class="footer-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                        <i class="bi bi-bar-chart-line me-2"></i>Статистика
+                    </a>
+                    <a href="{% url 'reports_list' %}" class="footer-link {% if request.resolver_match.url_name == 'reports_list' %}active{% endif %}">
+                        <i class="bi bi-archive me-2"></i>Архив
+                    </a>
+                    <a href="{% url 'organizations' %}" class="footer-link {% if request.resolver_match.url_name == 'organizations' %}active{% endif %}">
+                        <i class="bi bi-building me-2"></i>Организации
+                    </a>
+                    <a href="{% url 'seasons_list' %}" class="footer-link {% if request.resolver_match.url_name == 'seasons_list' %}active{% endif %}">
+                        <i class="bi bi-calendar-range me-2"></i>Сезоны
+                    </a>
+                    <a href="{% url 'user_management' %}" class="footer-link {% if request.resolver_match.url_name == 'user_management' %}active{% endif %}">
+                        <i class="bi bi-people me-2"></i>Пользователи
+                    </a>
+                    <a href="{% url 'admin:index' %}" class="footer-link">
+                        <i class="bi bi-gear-fill me-2"></i>Админка
+                    </a>
+                    <a href="#" class="footer-link" data-bs-toggle="modal" data-bs-target="#dateModal">
+                        <i class="bi bi-plus-circle me-2"></i>Новый отчёт
+                    </a>
+                {% elif is_moderator %}
+                    <!-- Модератор - всё кроме админки -->
+                    <a href="{% url 'index' %}" class="footer-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                        <i class="bi bi-bar-chart-line me-2"></i>Статистика
+                    </a>
+                    <a href="{% url 'reports_list' %}" class="footer-link {% if request.resolver_match.url_name == 'reports_list' %}active{% endif %}">
+                        <i class="bi bi-archive me-2"></i>Архив
+                    </a>
+                    <a href="{% url 'organizations' %}" class="footer-link {% if request.resolver_match.url_name == 'organizations' %}active{% endif %}">
+                        <i class="bi bi-building me-2"></i>Организации
+                    </a>
+                    <a href="{% url 'seasons_list' %}" class="footer-link {% if request.resolver_match.url_name == 'seasons_list' %}active{% endif %}">
+                        <i class="bi bi-calendar-range me-2"></i>Сезоны
+                    </a>
+                    <a href="#" class="footer-link" data-bs-toggle="modal" data-bs-target="#dateModal">
+                        <i class="bi bi-plus-circle me-2"></i>Новый отчёт
+                    </a>
+                {% elif is_operator %}
+                    <!-- Оператор - статистика, архив, таблицы, новый отчёт -->
+                    <a href="{% url 'index' %}" class="footer-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                        <i class="bi bi-bar-chart-line me-2"></i>Статистика
+                    </a>
+                    <a href="{% url 'reports_list' %}" class="footer-link {% if request.resolver_match.url_name == 'reports_list' %}active{% endif %}">
+                        <i class="bi bi-archive me-2"></i>Архив
+                    </a>
+                    <a href="{% url 'tables' %}" class="footer-link {% if request.resolver_match.url_name == 'tables' %}active{% endif %}">
+                        <i class="bi bi-table me-2"></i>Таблицы
+                    </a>
+                    <a href="#" class="footer-link" data-bs-toggle="modal" data-bs-target="#dateModal">
+                        <i class="bi bi-plus-circle me-2"></i>Новый отчёт
+                    </a>
+                {% elif is_regular_user %}
+                    <!-- Обычный пользователь - только архив -->
+                    <a href="{% url 'reports_list' %}" class="footer-link {% if request.resolver_match.url_name == 'reports_list' %}active{% endif %}">
+                        <i class="bi bi-archive me-2"></i>Архив
+                    </a>
+                {% else %}
+                    <!-- По умолчанию - только архив и статистика -->
+                    <a href="{% url 'index' %}" class="footer-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                        <i class="bi bi-bar-chart-line me-2"></i>Статистика
+                    </a>
+                    <a href="{% url 'reports_list' %}" class="footer-link {% if request.resolver_match.url_name == 'reports_list' %}active{% endif %}">
+                        <i class="bi bi-archive me-2"></i>Архив
+                    </a>
+                {% endif %}
+            </div>
+            <div class="text-end" style="font-size: 0.7rem; color: #6c757d; margin-top: 4px;">ParamonovA.V</div>
+        </div>
+    </footer>
+
+    <!-- Модальное окно выбора даты -->
+    <div class="modal fade" id="dateModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Выберите дату</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="dateForm" method="get">
+                        <div class="mb-3">
+                            <label for="dateInput" class="form-label">Дата отчёта</label>
+                            <input type="date" class="form-control" id="dateInput" required>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-success" onclick="goToDayEdit()">
+                                <i class="bi bi-clipboard-data me-2"></i>Ямочный ремонт
+                            </button>
+                            <button type="button" class="btn btn-info" onclick="goToTechEdit()">
+                                <i class="bi bi-truck me-2"></i>Техника
+                            </button>
+                            <button type="button" class="btn btn-warning" onclick="goToGarbageEdit()">
+                                <i class="bi bi-trash3 me-2"></i>Мусор
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // === Animations toggle ===
+        const ANIM_KEY = 'codd_animations_enabled';
+        function animationsEnabled() {
+            return localStorage.getItem(ANIM_KEY) !== 'false';
+        }
+        function applyAnimations() {
+            const on = animationsEnabled();
+            document.body.classList.toggle('no-animations', !on);
+            const icon = document.getElementById('animIcon');
+            const label = document.getElementById('animLabel');
+            if (icon) icon.className = on ? 'bi bi-stars' : 'bi bi-stars-fill opacity-50';
+            if (label) label.textContent = on ? 'Анимации' : 'Без анимаций';
+        }
+        function toggleAnimations() {
+            localStorage.setItem(ANIM_KEY, animationsEnabled() ? 'false' : 'true');
+            applyAnimations();
+        }
+        document.addEventListener('DOMContentLoaded', applyAnimations);
+
+        // Автоматическое скрытие алертов через 8 секунд
+        setTimeout(function() {
+            document.querySelectorAll('.alert-floating .alert').forEach(function(alert) {
+                var bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            });
+        }, 8000);
+        
+        // Переход к редактированию ямочного ремонта
+        function goToDayEdit() {
+            const date = document.getElementById('dateInput').value;
+            if (date) {
+                const parts = date.split('-');
+                const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+                const urlTemplate = "{% url 'day_edit' '01.01.2000' %}";
+                window.location.href = urlTemplate.replace('01.01.2000', dateStr);
+            }
+        }
+
+        // Переход к редактированию техники
+        function goToTechEdit() {
+            const date = document.getElementById('dateInput').value;
+            if (date) {
+                const parts = date.split('-');
+                const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+                const urlTemplate = "{% url 'equipment_report_edit' '01.01.2000' %}";
+                window.location.href = urlTemplate.replace('01.01.2000', dateStr);
+            }
+        }
+
+        // Переход к редактированию мусора
+        function goToGarbageEdit() {
+            const date = document.getElementById('dateInput').value;
+            if (date) {
+                const parts = date.split('-');
+                const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+                const urlTemplate = "{% url 'garbage_edit' '01.01.2000' %}";
+                window.location.href = urlTemplate.replace('01.01.2000', dateStr);
+            }
+        }
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

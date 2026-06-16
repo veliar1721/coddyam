@@ -1,0 +1,371 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Шаблоны техники{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary" onclick="history.back()">
+                <i class="bi bi-arrow-left me-2"></i>Назад
+            </button>
+            <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-house me-2"></i>На главную
+            </a>
+        </div>
+        <h2 class="mb-0 fw-bold"><i class="bi bi-collection me-2"></i>Шаблоны техники</h2>
+    </div>
+
+    {% if can_manage %}
+    <!-- Создание шаблона -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Создать шаблон</h5>
+        </div>
+        <div class="card-body">
+            <form method="post" action="{% url 'template_create' %}" id="createTemplateForm">
+                {% csrf_token %}
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Название шаблона</label>
+                        <input type="text" class="form-control" name="name" required placeholder="Например: Стандартный">
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_default" id="createDefault">
+                            <label class="form-check-label" for="createDefault">По умолчанию</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0">Организации</h6>
+                            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createOrgModal">
+                                <i class="bi bi-plus-lg"></i> Создать
+                            </button>
+                        </div>
+                        <div class="border rounded p-2" style="max-height: 300px; overflow-y: auto;">
+                            {% for org in all_orgs %}
+                            <div class="form-check">
+                                <input class="form-check-input org-check" type="checkbox" name="org_ids" value="{{ org.id }}" id="create_org_{{ org.id }}">
+                                <label class="form-check-label" for="create_org_{{ org.id }}">{{ org.name }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAll('create', 'org')">Выбрать все</button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0">Техника</h6>
+                            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createEqModal">
+                                <i class="bi bi-plus-lg"></i> Создать
+                            </button>
+                        </div>
+                        <div class="border rounded p-2" style="max-height: 300px; overflow-y: auto;">
+                            {% for eq in all_equipments %}
+                            <div class="form-check">
+                                <input class="form-check-input eq-check" type="checkbox" name="eq_ids" value="{{ eq.id }}" id="create_eq_{{ eq.id }}">
+                                <label class="form-check-label" for="create_eq_{{ eq.id }}">{{ eq.name }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAll('create', 'eq')">Выбрать все</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-lg me-2"></i>Создать шаблон
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Список шаблонов -->
+    <div class="row g-3">
+        {% for template in templates %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 {% if template.is_default %}border-success{% endif %}">
+                <div class="card-header {% if template.is_default %}bg-success text-white{% else %}bg-light{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">
+                            {{ template.name }}
+                            {% if template.is_default %}<span class="badge bg-warning text-dark ms-2">по умолчанию</span>{% endif %}
+                        </h6>
+                        {% if not template.is_active %}<span class="badge bg-secondary">Неактивен</span>{% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <small class="text-muted fw-bold">Организации ({{ template.orgs.count }}):</small>
+                        <ul class="list-unstyled mb-0 small">
+                            {% for torg in template.orgs.all %}
+                            <li>{{ torg.organization.name }}</li>
+                            {% empty %}
+                            <li class="text-muted">—</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted fw-bold">Техника ({{ template.equipments.count }}):</small>
+                        <ul class="list-unstyled mb-0 small">
+                            {% for teq in template.equipments.all %}
+                            <li>{{ teq.equipment.name }}</li>
+                            {% empty %}
+                            <li class="text-muted">—</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% if can_manage %}
+                <div class="card-footer bg-white">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ template.id }}">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        {% if not template.is_default %}
+                        <form method="post" action="{% url 'template_set_default' template.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-warning" title="По умолчанию"><i class="bi bi-star"></i></button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'template_delete' template.id %}" class="d-inline" onsubmit="return confirm('Удалить шаблон?')">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Модалка редактирования -->
+                <div class="modal fade" id="editModal{{ template.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <form method="post" action="{% url 'template_update' template.id %}">
+                                {% csrf_token %}
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Редактировать шаблон</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label">Название</label>
+                                        <input type="text" class="form-control" name="name" value="{{ template.name }}" required>
+                                    </div>
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" name="is_default" id="editDefault{{ template.id }}" {% if template.is_default %}checked{% endif %}>
+                                        <label class="form-check-label" for="editDefault{{ template.id }}">По умолчанию</label>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 class="fw-bold mb-0">Организации</h6>
+                                                <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createOrgModal">
+                                                    <i class="bi bi-plus-lg"></i> Создать
+                                                </button>
+                                            </div>
+                                            <div class="border rounded p-2" style="max-height: 250px; overflow-y: auto;">
+                                                {% for org in all_orgs %}
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="org_ids" value="{{ org.id }}" id="edit{{ template.id }}_org_{{ org.id }}" {% if org.id in template_org_ids|default:""|get_item:template.id %}checked{% endif %}>
+                                                    <label class="form-check-label" for="edit{{ template.id }}_org_{{ org.id }}">{{ org.name }}</label>
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 class="fw-bold mb-0">Техника</h6>
+                                                <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createEqModal">
+                                                    <i class="bi bi-plus-lg"></i> Создать
+                                                </button>
+                                            </div>
+                                            <div class="border rounded p-2" style="max-height: 250px; overflow-y: auto;">
+                                                {% for eq in all_equipments %}
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="eq_ids" value="{{ eq.id }}" id="edit{{ template.id }}_eq_{{ eq.id }}" {% if eq.id in template_eq_ids|default:""|get_item:template.id %}checked{% endif %}>
+                                                    <label class="form-check-label" for="edit{{ template.id }}_eq_{{ eq.id }}">{{ eq.name }}</label>
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="bi bi-collection display-4 text-muted"></i>
+                <p class="text-muted mt-3">Шаблоны ещё не созданы</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function toggleAll(prefix, type) {
+    const checks = document.querySelectorAll(`.${type}-check`);
+    const allChecked = Array.from(checks).every(c => c.checked);
+    checks.forEach(c => c.checked = !allChecked);
+}
+
+// Создание организации
+function createTemplateOrg() {
+    const orgName = document.getElementById('newTplOrgName').value.trim();
+    const orgShortName = document.getElementById('newTplOrgShortName').value.trim();
+
+    if (!orgName) {
+        alert('Заполните название организации');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('org_name', orgName);
+    formData.append('org_short_name', orgShortName || orgName);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch('{% url "template_create_org" %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    });
+}
+
+// Создание техники
+function createTemplateEq() {
+    const eqName = document.getElementById('newTplEqName').value.trim();
+    const eqType = document.getElementById('newTplEqType').value;
+    const eqSubcats = document.getElementById('newTplEqSubcats').value.trim();
+    const eqColumns = document.getElementById('newTplEqColumns').value.trim();
+
+    if (!eqName) {
+        alert('Укажите название техники');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('name', eqName);
+    formData.append('equipment_type', eqType);
+    if (eqSubcats) formData.append('subcategories', eqSubcats);
+    if (eqColumns) formData.append('columns', eqColumns);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch('{% url "template_create_eq" %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    });
+}
+
+// Показать/скрыть доп. поля при выборе типа техники
+document.addEventListener('DOMContentLoaded', function() {
+    const typeSelect = document.getElementById('newTplEqType');
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+            document.getElementById('newTplEqSubcatsRow').style.display = this.value === 'sc_type' ? 'block' : 'none';
+            document.getElementById('newTplEqColumnsRow').style.display = this.value === 'custom' ? 'block' : 'none';
+        });
+    }
+});
+</script>
+
+<!-- Модалка создания организации -->
+<div class="modal fade" id="createOrgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Создать организацию</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Полное название</label>
+                    <input type="text" class="form-control" id="newTplOrgName" placeholder="например: ООО Новая Организация">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Короткое название</label>
+                    <input type="text" class="form-control" id="newTplOrgShortName" placeholder="например: Новая Орг">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-success" onclick="createTemplateOrg()">Создать</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка создания техники -->
+<div class="modal fade" id="createEqModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Создать технику</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Название</label>
+                    <input type="text" class="form-control" id="newTplEqName" placeholder="например: Новая техника">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Тип</label>
+                    <select class="form-select" id="newTplEqType">
+                        <option value="standard">Стандартная</option>
+                        <option value="sc_type">Сложная (С/С тип)</option>
+                        <option value="custom">Произвольная</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="newTplEqSubcatsRow" style="display:none;">
+                    <label class="form-label">Подкатегории (через запятую)</label>
+                    <input type="text" class="form-control" id="newTplEqSubcats" placeholder="кол, прив, мусор м3">
+                    <small class="text-muted">Для С/С типа. По умолчанию: кол, прив</small>
+                </div>
+                <div class="mb-3" id="newTplEqColumnsRow" style="display:none;">
+                    <label class="form-label">Колонки (через запятую)</label>
+                    <input type="text" class="form-control" id="newTplEqColumns" placeholder="1 см., тн, 2 см., тн">
+                    <small class="text-muted">Для произвольного типа. По умолчанию: 1 см., 2 см.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-success" onclick="createTemplateEq()">Создать</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

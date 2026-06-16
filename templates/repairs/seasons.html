@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}Управление сезонами{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <a href="{% url 'index' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-2"></i>На главную
+            </a>
+            <h2 class="fw-bold"><i class="bi bi-calendar-range me-2 text-success"></i>Сезоны</h2>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addSeasonModal">
+                <i class="bi bi-plus-lg me-2"></i>Создать сезон
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Название</th>
+                                <th>Дата начала</th>
+                                <th>Дата окончания</th>
+                                <th>Статус</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for season in seasons %}
+                            <tr>
+                                <td class="fw-bold">{{ season.name }}</td>
+                                <td>{{ season.start_date|date:"d.m.Y" }}</td>
+                                <td>{{ season.end_date|date:"d.m.Y" }}</td>
+                                <td>
+                                    {% if season.is_closed %}
+                                    <span class="badge bg-dark">Закрыт</span>
+                                    {% if season.closed_at %}
+                                    <br><small class="text-muted">{{ season.closed_at|date:"d.m.Y H:i" }}</small>
+                                    {% endif %}
+                                    {% elif season.is_active %}
+                                    <span class="badge bg-success">Активен</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Неактивен</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if season.is_closed %}
+                                    <a href="{% url 'season_report_download' season.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-download me-1"></i>Скачать отчёт
+                                    </a>
+                                    <form method="post" class="d-inline" onsubmit="return confirm('Удалить сезон «{{ season.name }}»? Все данные за сезон будут сохранены.')">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="season_id" value="{{ season.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% elif season.is_active %}
+                                    <form method="post" class="d-inline" onsubmit="return confirm('Закрыть сезон? После закрытия отчёт будет сгенерирован.')">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="close">
+                                        <input type="hidden" name="season_id" value="{{ season.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-lock me-1"></i>Закрыть сезон
+                                        </button>
+                                    </form>
+                                    <button class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal" data-bs-target="#editSeasonModal"
+                                            data-season-id="{{ season.id }}"
+                                            data-season-name="{{ season.name }}"
+                                            data-season-start="{{ season.start_date|date:'Y-m-d' }}"
+                                            data-season-end="{{ season.end_date|date:'Y-m-d' }}">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form method="post" class="d-inline" onsubmit="return confirm('Удалить сезон «{{ season.name }}?')">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="season_id" value="{{ season.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <form method="post" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="activate">
+                                        <input type="hidden" name="season_id" value="{{ season.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-check-circle me-1"></i>Активировать
+                                        </button>
+                                    </form>
+                                    <button class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal" data-bs-target="#editSeasonModal"
+                                            data-season-id="{{ season.id }}"
+                                            data-season-name="{{ season.name }}"
+                                            data-season-start="{{ season.start_date|date:'Y-m-d' }}"
+                                            data-season-end="{{ season.end_date|date:'Y-m-d' }}">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form method="post" class="d-inline" onsubmit="return confirm('Удалить сезон «{{ season.name }}»?')">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="season_id" value="{{ season.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-calendar-x display-4"></i>
+                                    <p class="mt-2">Нет созданных сезонов</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно создания сезона -->
+<div class="modal fade" id="addSeasonModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Создать сезон</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Название сезона</label>
+                        <input type="text" name="name" class="form-control" required placeholder="Например: Весна 2024">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата начала</label>
+                        <input type="date" name="start_date" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата окончания</label>
+                        <input type="date" name="end_date" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-success">Создать</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования сезона -->
+<div class="modal fade" id="editSeasonModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Редактировать сезон</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="edit">
+                <input type="hidden" name="season_id" id="editSeasonId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Название сезона</label>
+                        <input type="text" name="name" id="editSeasonName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата начала</label>
+                        <input type="date" name="start_date" id="editSeasonStart" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата окончания</label>
+                        <input type="date" name="end_date" id="editSeasonEnd" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('editSeasonModal').addEventListener('show.bs.modal', function(event) {
+    const button = event.relatedTarget;
+    document.getElementById('editSeasonId').value = button.dataset.seasonId;
+    document.getElementById('editSeasonName').value = button.dataset.seasonName;
+    document.getElementById('editSeasonStart').value = button.dataset.seasonStart;
+    document.getElementById('editSeasonEnd').value = button.dataset.seasonEnd;
+});
+</script>
+{% endblock %}

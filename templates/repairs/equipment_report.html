@@ -1,0 +1,727 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Отчёт по технике — {{ date_str }}{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div class="d-flex align-items-end gap-2 flex-wrap">
+        {% if prev_date %}
+        <a href="{% url 'equipment_report_view' prev_date %}" class="btn btn-outline-secondary btn-nav">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-nav disabled"><i class="bi bi-chevron-left"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="page-title mb-0">Отчёт по технике</h1>
+            <div class="page-subtitle">
+                {{ date_str }}{% if current_season %} · {{ current_season.name }}{% endif %}
+            </div>
+        </div>
+        {% if next_date %}
+        <a href="{% url 'equipment_report_view' next_date %}" class="btn btn-outline-secondary btn-nav">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% else %}
+        {% if can_create %}
+        <a href="{% url 'equipment_report_edit' next_day %}" class="btn btn-outline-success btn-nav" title="Создать отчёт на следующий день">
+            <i class="bi bi-plus-lg"></i>
+        </a>
+        {% endif %}
+        {% endif %}
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'day_view' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-clipboard-data me-1"></i>Ямочный
+        </a>
+        <a href="{% url 'garbage_view' date_str %}" class="btn btn-warning btn-sm">
+            <i class="bi bi-trash3 me-1"></i>Мусор
+        </a>
+        {% if can_edit or can_create %}
+        <a href="{% url 'equipment_report_edit' date_str %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Редактировать
+        </a>
+        {% endif %}
+        <a href="{% url 'export_report' report.id %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        {% if user.is_superuser or is_moderator %}
+        <a href="{% url 'template_list' %}" class="btn btn-outline-secondary btn-sm" title="Управление шаблонами">
+            <i class="bi bi-gear"></i>
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="report-summary mb-4">
+    <div class="metric-card">
+        <div class="metric-label">Всего техники за день</div>
+        <div class="metric-value">{{ total_tech|format_number }}</div>
+        <div class="view-subtitle">Сумма обеих смен и дополнительных показателей</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">1 смена</div>
+        <div class="metric-value">{{ grand_total_1|format_number }}</div>
+        <div class="view-subtitle">Дневной итог первой смены</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">2 смена</div>
+        <div class="metric-value">{{ grand_total_2|format_number }}</div>
+        <div class="view-subtitle">Дневной итог второй смены</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">За месяц</div>
+        <div class="metric-value">{{ month_total_tech|format_number }}</div>
+        <div class="view-subtitle">Отчётов за месяц: {{ month_reports_count }}</div>
+    </div>
+</div>
+
+<div class="report-tip mb-4">
+    <i class="bi bi-info-circle-fill"></i>
+    <div>
+        <strong>Подсказка:</strong> таблица прокручивается горизонтально, а вкладка «Итог за сезон» помогает быстро сверить общую картину без ручных подсчётов.
+    </div>
+</div>
+
+{# ==================== ВКЛАДКИ ==================== #}
+<ul class="nav nav-tabs mb-3" id="reportTabs" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#day-content" type="button">
+            <i class="bi bi-calendar-day me-1"></i>За день
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#month-content" type="button">
+            <i class="bi bi-calendar-month me-1"></i>Итог за месяц
+        </button>
+    </li>
+    {% if current_season %}
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#season-content" type="button">
+            <i class="bi bi-calendar-range me-1"></i>Итог за сезон ({{ current_season.name }})
+        </button>
+    </li>
+    {% endif %}
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#year-content" type="button">
+            <i class="bi bi-calendar me-1"></i>За {{ year_label }} год
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    {# ==================== ВКЛАДКА: За день ==================== #}
+    <div class="tab-pane fade show active" id="day-content" role="tabpanel">
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm table-dense equipment-report-table">
+                <thead class="table-light">
+                    <tr>
+                        <th colspan="{{ total_cols|add:2 }}">{{ date|date:"d E Y" }} г.</th>
+                    </tr>
+                    <tr>
+                        <th rowspan="3" colspan="2" style="min-width: 150px;">Учр.</th>
+                        {% for eq in equipments %}
+                            {% if eq.equipment_type == 'standard' or eq.equipment_type == 'custom' %}
+                                <th colspan="{{ eq.columns.count }}" rowspan="2" class="text-center align-middle">{{ eq.name }}</th>
+                            {% else %}
+                                <th colspan="{{ eq.subcategories.count|add:eq.subcategories.count }}" class="text-center">{{ eq.name }}</th>
+                            {% endif %}
+                        {% endfor %}
+                        <th colspan="2" class="text-center">Итого</th>
+                    </tr>
+                    <tr>
+                        {% for eq in equipments %}
+                            {% if eq.equipment_type == 'sc_type' %}
+                                {% for sub in eq.subcategories.all %}
+                                    <th class="text-center">{{ sub.name }}</th>
+                                {% endfor %}
+                                {% for sub in eq.subcategories.all %}
+                                    <th class="text-center">{{ sub.name }}</th>
+                                {% endfor %}
+                            {% endif %}
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        {% for eq in equipments %}
+                            {% if eq.equipment_type == 'standard' or eq.equipment_type == 'custom' %}
+                                {% for col in eq.columns.all %}
+                                    <th class="text-center">{{ col.label }}</th>
+                                {% endfor %}
+                            {% else %}
+                                {% with n=eq.subcategories.count %}
+                                    <th colspan="{{ n }}" class="text-center">1 см.</th>
+                                    <th colspan="{{ n }}" class="text-center">2 см.</th>
+                                {% endwith %}
+                            {% endif %}
+                        {% endfor %}
+                        <th class="text-center">1 см.</th>
+                        <th class="text-center">2 см.</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        {% if row.organization.has_sub_rows %}
+                            {% if row.sub_row == 'Ц' %}
+                                <td rowspan="3" class="align-middle">{{ row.organization.name }}</td>
+                            {% endif %}
+                            <td class="text-center fw-bold">{{ row.sub_row }}</td>
+                        {% else %}
+                            <td colspan="2">{{ row.organization.name }}</td>
+                        {% endif %}
+                        {% for cell in row.cells %}
+                            <td class="text-end">{{ cell.value|default:"—" }}</td>
+                        {% endfor %}
+                        <td class="text-end fw-bold">{{ row.row_total_1|default:0 }}</td>
+                        <td class="text-end fw-bold">{{ row.row_total_2|default:0 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="2" class="text-center">Итого за день</td>
+                        {% for total in col_totals %}
+                            <td class="text-end">{{ total|default:0 }}</td>
+                        {% endfor %}
+                        <td class="text-end">{{ grand_total_1|default:0 }}</td>
+                        <td class="text-end">{{ grand_total_2|default:0 }}</td>
+                    </tr>
+                    <tr class="table-success">
+                        <td colspan="2" class="text-center fw-bold">Всего техники</td>
+                        <td colspan="{{ total_cols }}" class="text-center fw-bold fs-5">{{ total_tech|default:0 }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        {# ==================== ДОПОЛНИТЕЛЬНЫЕ ДАННЫЕ ==================== #}
+        <div class="card mb-4">
+            <div class="card-header bg-light fw-bold">Дополнительные данные</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">УРД</div>
+                            <div class="fw-bold">{{ extra.urd|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">деж</div>
+                            <div class="fw-bold">{{ extra.dezh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">бул.</div>
+                            <div class="fw-bold">{{ extra.bul|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">привл. тех.</div>
+                            <div class="fw-bold">{{ extra.privl_teh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">с/п</div>
+                            <div class="fw-bold">{{ extra.sp|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">П/Р</div>
+                            <div class="fw-bold">{{ extra.pr|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% if extra.custom_cells %}
+                <hr class="my-3">
+                <div class="fw-bold small mb-2">Дополнительная техника</div>
+                <div class="row g-2">
+                    {% for cell in extra.custom_cells %}
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded">
+                            <div class="text-muted small">{{ cell.name }}</div>
+                            <div class="fw-bold">{{ cell.value|default:0 }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white fw-bold">Накопительно</div>
+            <div class="card-body">
+                <table class="table table-bordered table-sm mb-0" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Показатель</th>
+                            <th>За день</th>
+                            <th>Ед.</th>
+                            <th>Накопительно</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Вывоз мусора</td>
+                            <td>{{ extra.musor_m3_daily|default:0 }}</td>
+                            <td>м³</td>
+                            <td>{{ extra.musor_m3_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Текущий ремонт</td>
+                            <td>{{ extra.remont_m2_daily|default:0 }}</td>
+                            <td>м²</td>
+                            <td>{{ extra_accumulated.remont_m2|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано реагента</td>
+                            <td>{{ extra.reagent_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                            <td>{{ extra.reagent_tn_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано ПГМ</td>
+                            <td>{{ extra.pgm_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                            <td>{{ extra.pgm_tn_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено снега</td>
+                            <td>{{ extra.sneg_m3_daily|default:0 }}</td>
+                            <td>м³</td>
+                            <td>{{ extra.sneg_m3_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено грязи</td>
+                            <td>{{ extra.gruz_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                            <td>{{ extra.gruz_tn_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Кошение</td>
+                            <td>{{ extra.kosh_ha_daily|default:0 }}</td>
+                            <td>га</td>
+                            <td>{{ extra.kosh_ha_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка краска</td>
+                            <td>{{ extra.razmetka_mp_daily|default:0 }}</td>
+                            <td>м.п.</td>
+                            <td>{{ extra.razmetka_mp_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка пластик</td>
+                            <td>{{ extra.razmetka_plastik_m2_daily|default:0 }}</td>
+                            <td>м²</td>
+                            <td>{{ extra.razmetka_plastik_m2_accumulated|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Ротор</td>
+                            <td>{{ extra.rotor_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                            <td>{{ extra.rotor_tn_accumulated|default:0 }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    {# ==================== ВКЛАДКА: Итог за месяц ==================== #}
+    <div class="tab-pane fade" id="month-content" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-calendar-month me-2"></i>Итоги за {{ date|date:"F Y" }}</h5>
+                <small>Отчётов за месяц: {{ month_reports_count }}</small>
+            </div>
+            <div class="card-body">
+                {# Карточки итогов #}
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ month_total_tech|default:0 }}</h3>
+                                <small>ВСЕГО техники</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ month_total_1|default:0 }}</h3>
+                                <small>1 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-warning text-dark">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ month_total_2|default:0 }}</h3>
+                                <small>2 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Дополнительные данные за месяц #}
+                <h6 class="fw-bold mb-3"><i class="bi bi-clipboard-data me-2"></i>Дополнительные показатели за месяц</h6>
+                <div class="row g-2 mb-4">
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">УРД</div>
+                            <div class="fw-bold">{{ month_extra.urd|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">деж</div>
+                            <div class="fw-bold">{{ month_extra.dezh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">бул.</div>
+                            <div class="fw-bold">{{ month_extra.bul|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">привл. тех.</div>
+                            <div class="fw-bold">{{ month_extra.privl_teh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">с/п</div>
+                            <div class="fw-bold">{{ month_extra.sp|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">П/Р</div>
+                            <div class="fw-bold">{{ month_extra.pr|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Накопительно за месяц #}
+                <h6 class="fw-bold mb-3"><i class="bi bi-graph-up me-2"></i>Накопительно за месяц</h6>
+                <table class="table table-bordered table-sm" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Показатель</th>
+                            <th>За месяц</th>
+                            <th>Ед.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Вывоз мусора</td>
+                            <td>{{ month_extra.musor_m3|default:0 }}</td>
+                            <td>м³</td>
+                        </tr>
+                        <tr>
+                            <td>Текущий ремонт</td>
+                            <td>{{ month_extra.remont_m2|default:0 }}</td>
+                            <td>м²</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано реагента</td>
+                            <td>{{ month_extra.reagent_tn|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано ПГМ</td>
+                            <td>{{ month_extra.pgm_tn|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено снега</td>
+                            <td>{{ month_extra.sneg_m3|default:0 }}</td>
+                            <td>м³</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено грязи</td>
+                            <td>{{ month_extra.gruz_tn|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Кошение</td>
+                            <td>{{ month_extra.kosh_ha|default:0 }}</td>
+                            <td>га</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка краска</td>
+                            <td>{{ month_extra.razmetka_mp|default:0 }}</td>
+                            <td>м.п.</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка пластик</td>
+                            <td>{{ month_extra.razmetka_plastik_m2|default:0 }}</td>
+                            <td>м²</td>
+                        </tr>
+                        <tr>
+                            <td>Ротор</td>
+                            <td>{{ month_extra.rotor_tn|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ==================== ВКЛАДКА: Итог за сезон ==================== #}
+    {% if current_season %}
+    <div class="tab-pane fade" id="season-content" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-calendar-range me-2"></i>Итоги за сезон «{{ current_season.name }}»</h5>
+                <small>{{ current_season.start_date|date:"d.m.Y" }} — {{ current_season.end_date|date:"d.m.Y" }}</small>
+            </div>
+            <div class="card-body">
+                {# Карточки итогов #}
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ season_total_tech|default:0 }}</h3>
+                                <small>ВСЕГО техники</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ season_total_1|default:0 }}</h3>
+                                <small>1 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-warning text-dark">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ season_total_2|default:0 }}</h3>
+                                <small>2 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Таблица по видам техники #}
+                {% if season_equipment_totals.equipment %}
+                <h6 class="fw-bold mb-3"><i class="bi bi-truck me-2"></i>По видам техники</h6>
+                <table class="table table-bordered table-sm mb-4" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Техника</th>
+                            <th>Тип</th>
+                            <th class="text-center">1 смена</th>
+                            <th class="text-center">2 смена</th>
+                            <th class="text-center">Итого</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for eq_data in season_equipment_totals.equipment %}
+                        <tr>
+                            <td>{{ eq_data.name }}</td>
+                            <td>
+                                {% if eq_data.type == 'standard' %}Стандартная
+                                {% elif eq_data.type == 'custom' %}Произвольная
+                                {% elif eq_data.type == 'sc_type' %}Сложная
+                                {% else %}{{ eq_data.type }}{% endif %}
+                            </td>
+                            <td class="text-center">{{ eq_data.shift_1|default:0 }}</td>
+                            <td class="text-center">{{ eq_data.shift_2|default:0 }}</td>
+                            <td class="text-center fw-bold">{{ eq_data.total|default:0 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+
+                {# Дополнительные показатели за сезон #}
+                <h6 class="fw-bold mb-3"><i class="bi bi-clipboard-data me-2"></i>Дополнительные показатели за сезон</h6>
+                <div class="row g-2 mb-4">
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">УРД</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.urd|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">деж</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.dezh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">бул.</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.bul|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">привл. тех.</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.privl_teh|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">с/п</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.sp|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-light rounded text-center">
+                            <div class="text-muted small">П/Р</div>
+                            <div class="fw-bold">{{ season_equipment_totals.extra.pr|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Накопительно за сезон #}
+                <h6 class="fw-bold mb-3"><i class="bi bi-graph-up me-2"></i>Накопительно за сезон</h6>
+                <table class="table table-bordered table-sm" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Показатель</th>
+                            <th>За сезон</th>
+                            <th>Ед.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Вывоз мусора</td>
+                            <td>{{ season_equipment_totals.extra.musor_m3_daily|default:0 }}</td>
+                            <td>м³</td>
+                        </tr>
+                        <tr>
+                            <td>Текущий ремонт</td>
+                            <td>{{ season_equipment_totals.extra.remont_m2_daily|default:0 }}</td>
+                            <td>м²</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано реагента</td>
+                            <td>{{ season_equipment_totals.extra.reagent_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Высыпано ПГМ</td>
+                            <td>{{ season_equipment_totals.extra.pgm_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено снега</td>
+                            <td>{{ season_equipment_totals.extra.sneg_m3_daily|default:0 }}</td>
+                            <td>м³</td>
+                        </tr>
+                        <tr>
+                            <td>Вывезено грязи</td>
+                            <td>{{ season_equipment_totals.extra.gruz_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                        <tr>
+                            <td>Кошение</td>
+                            <td>{{ season_equipment_totals.extra.kosh_ha_daily|default:0 }}</td>
+                            <td>га</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка краска</td>
+                            <td>{{ season_equipment_totals.extra.razmetka_mp_daily|default:0 }}</td>
+                            <td>м.п.</td>
+                        </tr>
+                        <tr>
+                            <td>Разметка пластик</td>
+                            <td>{{ season_equipment_totals.extra.razmetka_plastik_m2_daily|default:0 }}</td>
+                            <td>м²</td>
+                        </tr>
+                        <tr>
+                            <td>Ротор</td>
+                            <td>{{ season_equipment_totals.extra.rotor_tn_daily|default:0 }}</td>
+                            <td>тн</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {# ==================== ВКЛАДКА: Итог за год ==================== #}
+    <div class="tab-pane fade" id="year-content" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-calendar me-2"></i>Итоги за {{ year_label }} год</h5>
+                <span class="badge bg-dark">Отчётов: {{ year_reports_count }}</span>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ year_total_tech|default:0 }}</h3>
+                                <small>ВСЕГО техники</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ year_total_1|default:0 }}</h3>
+                                <small>1 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card bg-warning text-dark">
+                            <div class="card-body text-center">
+                                <h3 class="fw-bold">{{ year_total_2|default:0 }}</h3>
+                                <small>2 смена</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3"><i class="bi bi-clipboard-data me-2"></i>Дополнительные показатели за год</h6>
+                <div class="row g-2 mb-4">
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">УРД</div><div class="fw-bold">{{ year_extra.urd|default:0 }}</div></div></div>
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">деж</div><div class="fw-bold">{{ year_extra.dezh|default:0 }}</div></div></div>
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">бул.</div><div class="fw-bold">{{ year_extra.bul|default:0 }}</div></div></div>
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">привл. тех.</div><div class="fw-bold">{{ year_extra.privl_teh|default:0 }}</div></div></div>
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">с/п</div><div class="fw-bold">{{ year_extra.sp|default:0 }}</div></div></div>
+                    <div class="col-md-2"><div class="p-2 bg-light rounded text-center"><div class="text-muted small">П/Р</div><div class="fw-bold">{{ year_extra.pr|default:0 }}</div></div></div>
+                </div>
+
+                <h6 class="fw-bold mb-3"><i class="bi bi-graph-up me-2"></i>Накопительно за год</h6>
+                <table class="table table-bordered table-sm" style="font-size: 0.85rem;">
+                    <thead class="table-light">
+                        <tr><th>Показатель</th><th>За год</th><th>Ед.</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Вывоз мусора</td><td>{{ year_extra.musor_m3|default:0 }}</td><td>м³</td></tr>
+                        <tr><td>Текущий ремонт</td><td>{{ year_extra.remont_m2|default:0 }}</td><td>м²</td></tr>
+                        <tr><td>Высыпано реагента</td><td>{{ year_extra.reagent_tn|default:0 }}</td><td>тн</td></tr>
+                        <tr><td>Высыпано ПГМ</td><td>{{ year_extra.pgm_tn|default:0 }}</td><td>тн</td></tr>
+                        <tr><td>Вывезено снега</td><td>{{ year_extra.sneg_m3|default:0 }}</td><td>м³</td></tr>
+                        <tr><td>Вывезено грязи</td><td>{{ year_extra.gruz_tn|default:0 }}</td><td>тн</td></tr>
+                        <tr><td>Кошение</td><td>{{ year_extra.kosh_ha|default:0 }}</td><td>га</td></tr>
+                        <tr><td>Разметка краска</td><td>{{ year_extra.razmetka_mp|default:0 }}</td><td>м.п.</td></tr>
+                        <tr><td>Разметка пластик</td><td>{{ year_extra.razmetka_plastik_m2|default:0 }}</td><td>м²</td></tr>
+                        <tr><td>Ротор</td><td>{{ year_extra.rotor_tn|default:0 }}</td><td>тн</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

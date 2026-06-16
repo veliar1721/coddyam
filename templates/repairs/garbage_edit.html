@@ -1,0 +1,674 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Редактирование — Погрузка грязи — {{ date_str }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.garbage-table th, .garbage-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+    font-size: 0.82rem;
+}
+.garbage-table input[type="number"], .garbage-table input[type="text"] {
+    width: 72px;
+    text-align: right;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    background: #fff;
+    padding: 2px 4px;
+    font-size: 0.82rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.garbage-table input.street-input {
+    width: 140px;
+    text-align: left;
+}
+.garbage-table input:focus {
+    outline: none;
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 2px rgba(13,110,253,.15);
+}
+.garbage-table input:not(:placeholder-shown) { background: #f0f7ff; }
+.garbage-table input.street-input:not(:placeholder-shown) { background: #f0fff0; }
+
+/* Shift 1 */
+.shift-header { background: #c5d9f7; font-weight: 600; }
+.shift-data-1 { background: #f0f5ff; }
+/* Shift 2 */
+.shift-header-2 { background: #f5d98e; font-weight: 600; }
+.shift-data-2 { background: #fffaf0; }
+/* Separator between shifts */
+.shift-separator { border-left: 3px solid #495057 !important; }
+
+.group-header { font-size: 0.75rem; }
+.col-label { font-size: 0.72rem; font-weight: 500; }
+.org-name-cell { background: #f8f9fa; }
+.district-cell { background: #f8f9fa; font-weight: 600; }
+.totals-row td { background: #e8f5e9 !important; font-weight: 600; font-size: 0.82rem; }
+.totals-row .total-value { min-width: 72px; display: inline-block; text-align: right; }
+.btn-add-row { font-size: 0.72rem; }
+.legend-card { font-size: 0.8rem; background: #f8f9fa; border: 1px solid #e9ecef; }
+.legend-card .legend-item { display: inline-flex; align-items: center; gap: 4px; margin-right: 16px; }
+.legend-color { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #ccc; }
+.garbage-table thead th { position: sticky; top: 0; z-index: 2; }
+.scroll-mirror { overflow-x: auto; overflow-y: hidden; margin-bottom: -1px; }
+.scroll-mirror-inner { height: 1px; }
+.floating-save {
+    position: sticky; bottom: 0; z-index: 10;
+    background: rgba(255,255,255,0.95);
+    border-top: 1px solid #dee2e6;
+    padding: 8px 0;
+    backdrop-filter: blur(4px);
+}
+.street-autocomplete {
+    position: fixed; z-index: 100; background: #fff;
+    border: 1px solid #dee2e6; border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    max-height: 180px; overflow-y: auto; min-width: 160px; font-size: 0.82rem;
+}
+.street-autocomplete .ac-item { padding: 4px 8px; cursor: pointer; }
+.street-autocomplete .ac-item:hover, .street-autocomplete .ac-item.active { background: #e9f0ff; }
+/* Remove org button */
+.remove-org-btn { opacity: 0.4; transition: opacity 0.2s; }
+.remove-org-btn:hover { opacity: 1; }
+
+/* Sticky org column */
+#tableWrapper { overflow-x: auto; }
+.garbage-table .sticky-org {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #f8f9fa;
+    min-width: 140px;
+    max-width: 200px;
+}
+.garbage-table thead .sticky-org { z-index: 4; }
+.garbage-table .sticky-dist {
+    position: sticky;
+    left: 142px;
+    z-index: 3;
+    background: #f8f9fa;
+    min-width: 36px;
+}
+.garbage-table thead .sticky-dist { z-index: 4; }
+.garbage-table tbody tr:hover .sticky-org,
+.garbage-table tbody tr:hover .sticky-dist {
+    background-color: #f8f9fa !important;
+}
+/* Focused cell highlight */
+.garbage-table td.cell-focused { outline: 2px solid #0d6efd; outline-offset: -2px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div class="d-flex align-items-end gap-2 flex-wrap">
+        {% if prev_date %}
+        <a href="{% url 'garbage_edit' prev_date %}" class="btn btn-outline-secondary btn-nav"><i class="bi bi-chevron-left"></i></a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-nav disabled"><i class="bi bi-chevron-left"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="page-title mb-0">Редактирование — Погрузка грязи</h1>
+            <div class="page-subtitle">{{ date_str }}{% if current_season %} · {{ current_season.name }}{% endif %}</div>
+        </div>
+        {% if next_date %}
+        <a href="{% url 'garbage_edit' next_date %}" class="btn btn-outline-secondary btn-nav"><i class="bi bi-chevron-right"></i></a>
+        {% else %}
+        <a href="{% url 'garbage_edit' next_day %}" class="btn btn-outline-success btn-nav" title="Создать отчёт на следующий день"><i class="bi bi-plus-lg"></i></a>
+        {% endif %}
+    </div>
+    <div class="page-actions d-flex gap-1 flex-wrap">
+        <a href="{% url 'day_edit' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-clipboard-data me-1"></i>Ямочный
+        </a>
+        <a href="{% url 'equipment_report_edit' date_str %}" class="btn btn-info btn-sm">
+            <i class="bi bi-truck me-1"></i>Техника
+        </a>
+        {# Template dropdown #}
+        {% if garbage_templates %}
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="bi bi-collection me-1"></i>Шаблон
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                {% for tpl in garbage_templates %}
+                <li>
+                    <button type="button" class="dropdown-item" onclick="applyTemplate('{{ tpl.id }}')">
+                        {{ tpl.name }}{% if tpl.is_default %} <span class="badge bg-warning text-dark ms-1">по умолч.</span>{% endif %}
+                    </button>
+                </li>
+                {% endfor %}
+                <li><hr class="dropdown-divider"></li>
+                <li><button type="button" class="dropdown-item text-danger" onclick="applyTemplate('empty')"><i class="bi bi-x-circle me-1"></i>Очистить</button></li>
+                <li><hr class="dropdown-divider"></li>
+                {% if is_admin or is_moderator %}
+                <li><a class="dropdown-item" href="{% url 'garbage_template_list' %}"><i class="bi bi-gear me-1"></i>Управление шаблонами</a></li>
+                {% endif %}
+            </ul>
+        </div>
+        {% else %}
+        {% if is_admin or is_moderator %}
+        <a href="{% url 'garbage_template_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-collection me-1"></i>Шаблоны</a>
+        {% endif %}
+        {% endif %}
+
+        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addOrgModal">
+            <i class="bi bi-building-add me-1"></i>Добавить орг.
+        </button>
+        <a href="{% url 'export_garbage_excel' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        <button type="submit" form="garbageForm" class="btn btn-primary btn-sm">
+            <i class="bi bi-check-lg me-1"></i>Сохранить
+        </button>
+        <a href="{% url 'garbage_view' date_str %}" class="btn btn-secondary btn-sm">
+            <i class="bi bi-eye me-1"></i>Просмотр
+        </a>
+    </div>
+</div>
+
+<div class="legend-card rounded p-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="legend-item"><span class="legend-color" style="background:#c5d9f7;"></span> 1 смена</span>
+        <span class="legend-item"><span class="legend-color" style="background:#f5d98e;"></span> 2 смена</span>
+        <span class="text-muted mx-2">|</span>
+        <span class="text-muted"><i class="bi bi-info-circle me-1"></i>«Улица» — название улицы/объекта. Числовые — количество. <kbd>Tab</kbd> — переход. Наведите на заголовок для подсказки.</span>
+    </div>
+</div>
+
+<form method="post" id="garbageForm">
+{% csrf_token %}
+<input type="hidden" name="action" value="save">
+
+<div class="scroll-mirror" id="scrollMirror"><div class="scroll-mirror-inner" id="scrollMirrorInner"></div></div>
+
+<div class="table-responsive" id="tableWrapper">
+<table class="table table-bordered table-sm garbage-table" id="garbageTable">
+    <thead class="table-light">
+        <tr>
+            <th rowspan="3" colspan="2" class="align-middle text-center sticky-org" style="min-width:140px;">Организация</th>
+            <th colspan="{{ cols|length }}" class="text-center shift-header"><i class="bi bi-sun me-1"></i>1 смена</th>
+            <th colspan="{{ cols|length }}" class="text-center shift-header-2 shift-separator"><i class="bi bi-moon me-1"></i>2 смена</th>
+            <th rowspan="3" class="align-middle text-center" style="width:36px;"></th>
+        </tr>
+        <tr>
+            {% for group_name, group_keys in col_groups %}
+            <th colspan="{{ group_keys|length }}" class="text-center shift-header group-header">{{ group_name }}</th>
+            {% endfor %}
+            {% for group_name, group_keys in col_groups %}
+            <th colspan="{{ group_keys|length }}" class="text-center shift-header-2 group-header {% if forloop.first %}shift-separator{% endif %}">{{ group_name }}</th>
+            {% endfor %}
+        </tr>
+        <tr>
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <th colspan="2" class="text-center shift-header col-label" title="Мойка карманов и парковок, шт">К+Парк</th>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <th class="text-center shift-header col-label" title="{% if col_key == 'street' %}Название улицы / объекта{% elif col_key == 'workers' %}Количество человек{% elif col_key == 'a_dorog' %}Мойка автодорог, км{% elif col_key == 'trot' %}Мойка тротуаров, км{% elif col_key == 'oot_wash' %}Мойка ООТ{% elif col_key == 'ostr' %}Мойка островков безопасности, шт{% elif col_key == 'znak' %}Мойка дорожных знаков, шт{% elif col_key == 'pesh_ogr' %}Мойка пеш. ограждений 2 гр., пог.м{% elif col_key == 'volna' %}Мойка волны, пог.м{% elif col_key == 'jersey' %}Мойка джерси, пог.м{% elif col_key == 'dorog_och' %}Очищено дорог{% elif col_key == 'trot_och' %}Очищено тротуаров{% elif col_key == 'oot' %}Очищено ООТ, пог.м{% elif col_key == 'parkings' %}Очищено парковок, шт{% elif col_key == 'ostr_b' %}Очищено остр. безопасности, шт{% elif col_key == 'pesh_ogr_och' %}Очищено пеш. ограждений 2 гр.{% elif col_key == 'vetki_m3' %}Ветки, м³{% elif col_key == 'pesh_per' %}Очищено пеш. переходов, пог.м{% elif col_key == 'podmest' %}Подметание тротуаров, км{% endif %}">{{ col_label }}</th>
+            {% endif %}
+            {% endfor %}
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <th colspan="2" class="text-center shift-header-2 col-label" title="Мойка карманов и парковок, шт">К+Парк</th>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <th class="text-center shift-header-2 col-label {% if forloop.first %}shift-separator{% endif %}" title="{% if col_key == 'street' %}Название улицы / объекта{% elif col_key == 'workers' %}Количество человек{% elif col_key == 'a_dorog' %}Мойка автодорог, км{% elif col_key == 'trot' %}Мойка тротуаров, км{% elif col_key == 'oot_wash' %}Мойка ООТ{% elif col_key == 'ostr' %}Мойка островков безопасности, шт{% elif col_key == 'znak' %}Мойка дорожных знаков, шт{% elif col_key == 'pesh_ogr' %}Мойка пеш. ограждений 2 гр., пог.м{% elif col_key == 'volna' %}Мойка волны, пог.м{% elif col_key == 'jersey' %}Мойка джерси, пог.м{% elif col_key == 'dorog_och' %}Очищено дорог{% elif col_key == 'trot_och' %}Очищено тротуаров{% elif col_key == 'oot' %}Очищено ООТ, пог.м{% elif col_key == 'parkings' %}Очищено парковок, шт{% elif col_key == 'ostr_b' %}Очищено остр. безопасности, шт{% elif col_key == 'pesh_ogr_och' %}Очищено пеш. ограждений 2 гр.{% elif col_key == 'vetki_m3' %}Ветки, м³{% elif col_key == 'pesh_per' %}Очищено пеш. переходов, пог.м{% elif col_key == 'podmest' %}Подметание тротуаров, км{% endif %}">{{ col_label }}</th>
+            {% endif %}
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+            {% with block_entries=row.entries org=row.organization dist=row.district %}
+            {% with entry_count=block_entries|length %}
+
+            {% if block_entries %}
+            {% for entry in block_entries %}
+            <tr>
+                {% if forloop.first %}
+                    {% if org.has_sub_rows %}
+                        {% if row.is_first_district %}
+                        <td rowspan="{{ row.org_rowspan }}" class="align-middle fw-bold org-name-cell sticky-org" style="vertical-align:middle;min-width:140px;max-width:200px;overflow:hidden;">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span>{{ org.name }}</span>
+                                {% if not is_operator %}
+                                <button type="button" class="btn btn-sm p-0 remove-org-btn" data-org-id="{{ org.id }}" data-org-name="{{ org.name }}" title="Удалить организацию из отчёта"><i class="bi bi-x-lg text-danger"></i></button>
+                                {% endif %}
+                            </div>
+                        </td>
+                        {% endif %}
+                        <td rowspan="{{ entry_count }}" class="text-center fw-bold align-middle district-cell sticky-dist" style="vertical-align:middle;">{{ dist }}</td>
+                    {% else %}
+                        <td colspan="2" rowspan="{{ entry_count }}" class="fw-bold align-middle org-name-cell sticky-org" style="vertical-align:middle;min-width:140px;max-width:200px;overflow:hidden;">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span>{{ org.name }}</span>
+                                {% if not is_operator %}
+                                <button type="button" class="btn btn-sm p-0 remove-org-btn" data-org-id="{{ org.id }}" data-org-name="{{ org.name }}" title="Удалить организацию из отчёта"><i class="bi bi-x-lg text-danger"></i></button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    {% endif %}
+                {% endif %}
+                {# Shift 1 cells #}
+                {% for col_key, col_label in cols %}
+                {% if col_key == 'karmany' %}
+                <td class="shift-data-1" colspan="2">
+                    <input type="number" inputmode="numeric" step="any" min="0" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__karmany_1" value="{{ entry|attr_s1_sum:'karmany,parkovok'|edit_value }}" placeholder="0" data-col="karmany" data-shift="1">
+                </td>
+                {% elif col_key == 'parkovok' %}
+                {# пропускаем: парковки объединены с карманами #}
+                {% else %}
+                <td class="shift-data-1">
+                    {% if col_key == 'street' %}
+                    <input type="text" class="street-input form-control-sm" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__{{ col_key }}_1" value="{{ entry.street_1 }}" placeholder="улица" data-col="{{ col_key }}" data-shift="1">
+                    {% else %}
+                    <input type="number" inputmode="numeric" step="any" min="0" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__{{ col_key }}_1" value="{{ entry|attr_s1:col_key|edit_value }}" placeholder="0" data-col="{{ col_key }}" data-shift="1">
+                    {% endif %}
+                </td>
+                {% endif %}
+                {% endfor %}
+                {# Shift 2 cells #}
+                {% for col_key, col_label in cols %}
+                {% if col_key == 'karmany' %}
+                <td class="shift-data-2" colspan="2">
+                    <input type="number" inputmode="numeric" step="any" min="0" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__karmany_2" value="{{ entry|attr_s2_sum:'karmany,parkovok'|edit_value }}" placeholder="0" data-col="karmany" data-shift="2">
+                </td>
+                {% elif col_key == 'parkovok' %}
+                {# пропускаем: парковки объединены с карманами #}
+                {% else %}
+                <td class="shift-data-2 {% if forloop.first %}shift-separator{% endif %}">
+                    {% if col_key == 'street' %}
+                    <input type="text" class="street-input form-control-sm" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__{{ col_key }}_2" value="{{ entry.street_2 }}" placeholder="улица" data-col="{{ col_key }}" data-shift="2">
+                    {% else %}
+                    <input type="number" inputmode="numeric" step="any" min="0" name="row_{{ org.id }}__{{ dist }}__{{ entry.row_index }}__{{ col_key }}_2" value="{{ entry|attr_s2:col_key|edit_value }}" placeholder="0" data-col="{{ col_key }}" data-shift="2">
+                    {% endif %}
+                </td>
+                {% endif %}
+                {% endfor %}
+                <td class="text-center">
+                    {% if not is_operator %}
+                    <button type="button" class="btn btn-sm btn-outline-danger p-0 delete-row-btn" style="width:22px;height:22px;line-height:1;" data-entry-id="{{ entry.id }}" title="Удалить строку"><i class="bi bi-x"></i></button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr>
+                {% if org.has_sub_rows %}
+                    {% if row.is_first_district %}
+                    <td rowspan="{{ row.org_rowspan }}" class="align-middle fw-bold org-name-cell sticky-org" style="vertical-align:middle;min-width:140px;max-width:200px;overflow:hidden;">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span>{{ org.name }}</span>
+                            {% if not is_operator %}
+                            <button type="button" class="btn btn-sm p-0 remove-org-btn" data-org-id="{{ org.id }}" data-org-name="{{ org.name }}" title="Удалить"><i class="bi bi-x-lg text-danger"></i></button>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {% endif %}
+                    <td class="text-center fw-bold district-cell sticky-dist">{{ dist }}</td>
+                {% else %}
+                    <td colspan="2" class="fw-bold org-name-cell sticky-org" style="min-width:140px;max-width:200px;overflow:hidden;">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span>{{ org.name }}</span>
+                            {% if not is_operator %}
+                            <button type="button" class="btn btn-sm p-0 remove-org-btn" data-org-id="{{ org.id }}" data-org-name="{{ org.name }}" title="Удалить"><i class="bi bi-x-lg text-danger"></i></button>
+                            {% endif %}
+                        </div>
+                    </td>
+                {% endif %}
+                <td colspan="{{ cols|length|add:cols|length }}" class="text-muted text-center small">— нет строк —</td>
+                <td></td>
+            </tr>
+            {% endif %}
+
+            <tr class="table-light">
+                {% if org.has_sub_rows %}
+                <td class="py-1 sticky-org"></td>
+                {% else %}
+                <td colspan="2" class="py-1 sticky-org"></td>
+                {% endif %}
+                <td colspan="{{ cols|length|add:cols|length|add:1 }}" class="py-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-add-row" data-org-id="{{ org.id }}" data-district="{{ dist }}" title="Добавить строку для {{ org.name }} {{ dist }}">
+                        <i class="bi bi-plus-circle me-1"></i>Строка
+                    </button>
+                </td>
+            </tr>
+            {% endwith %}
+            {% endwith %}
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr class="totals-row">
+            <td colspan="2" class="text-center sticky-org">ИТОГО</td>
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <td class="text-end" colspan="2"><span class="total-value" id="total_karmany_parkovok_1">—</span></td>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <td class="text-end">{% if col_key != 'street' %}<span class="total-value" id="total_{{ col_key }}_1">—</span>{% endif %}</td>
+            {% endif %}
+            {% endfor %}
+            {% for col_key, col_label in cols %}
+            {% if col_key == 'karmany' %}
+            <td class="text-end" colspan="2"><span class="total-value" id="total_karmany_parkovok_2">—</span></td>
+            {% elif col_key == 'parkovok' %}
+            {% else %}
+            <td class="text-end {% if forloop.first %}shift-separator{% endif %}">{% if col_key != 'street' %}<span class="total-value" id="total_{{ col_key }}_2">—</span>{% endif %}</td>
+            {% endif %}
+            {% endfor %}
+            <td></td>
+        </tr>
+    </tfoot>
+</table>
+</div>
+</form>
+
+<div class="floating-save">
+    <div class="d-flex justify-content-between align-items-center">
+        <div class="text-muted small" id="changeIndicator" style="display:none;">
+            <i class="bi bi-exclamation-circle me-1 text-warning"></i>Есть несохранённые изменения
+        </div>
+        <div class="ms-auto d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addOrgModal">
+                <i class="bi bi-building-add me-1"></i>Добавить орг.
+            </button>
+            <button type="submit" form="garbageForm" class="btn btn-primary btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Сохранить
+            </button>
+        </div>
+    </div>
+</div>
+
+{# Hidden form for row/org actions #}
+<form method="post" id="rowActionForm">
+{% csrf_token %}
+<input type="hidden" name="action" id="rowAction">
+<input type="hidden" name="org_id" id="rowOrgId">
+<input type="hidden" name="district" id="rowDistrict">
+<input type="hidden" name="entry_id" id="rowEntryId">
+</form>
+
+{# Template apply form #}
+<form method="post" id="templateForm" style="display:none;">
+{% csrf_token %}
+<input type="hidden" name="action" value="apply_template">
+<input type="hidden" name="template_id" id="templateId">
+</form>
+
+{# Modal: Add org #}
+<div class="modal fade" id="addOrgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-building-add me-2"></i>Добавить организацию</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#selectOrgTab">Выбрать</a></li>
+                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#createOrgTab">Создать новую</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="selectOrgTab">
+                        <form method="post" id="addOrgForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_org">
+                            {% if available_orgs %}
+                            <div class="list-group">
+                                {% for org in available_orgs %}
+                                <label class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-2">
+                                    <input type="radio" name="org_id" value="{{ org.id }}" class="form-check-input mt-0" {% if forloop.first %}checked{% endif %}>
+                                    <span>{{ org.name }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="mt-3 text-end">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Добавить</button>
+                            </div>
+                            {% else %}
+                            <div class="text-center text-muted py-3">
+                                <i class="bi bi-check-circle display-6"></i>
+                                <p class="mt-2 mb-0">Все организации уже добавлены в отчёт</p>
+                            </div>
+                            {% endif %}
+                        </form>
+                    </div>
+                    <div class="tab-pane fade" id="createOrgTab">
+                        <form method="post" id="createOrgForm">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="create_and_add_org">
+                            <div class="mb-3">
+                                <label class="form-label">Название организации</label>
+                                <input type="text" name="name" class="form-control" required placeholder="МП 'Дорожное ремонтное предприятие'">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Короткое название</label>
+                                <input type="text" name="short_name" class="form-control" required placeholder="ДРП">
+                            </div>
+                            <div class="form-check mb-2">
+                                <input type="checkbox" name="has_sub_rows" class="form-check-input" id="newOrgSubRows">
+                                <label class="form-check-label" for="newOrgSubRows">Подстроки (районы)</label>
+                            </div>
+                            <div class="mb-3" id="subRowLabelsDiv" style="display:none;">
+                                <label class="form-label">Буквы районов (через запятую)</label>
+                                <input type="text" name="sub_row_labels" class="form-control" placeholder="Ц, Ж, З">
+                                <div class="form-text">Первые буквы районов, например: Ц, Ж, З</div>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input type="checkbox" name="include_in_future_reports" class="form-check-input" id="newOrgFuture" checked>
+                                <label class="form-check-label" for="newOrgFuture">Добавлять в последующие отчёты</label>
+                            </div>
+                            <div class="mt-3 text-end">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                                <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-plus-lg me-1"></i>Создать и добавить</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Add row
+document.querySelectorAll('.btn-add-row').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.getElementById('rowAction').value = 'add_row';
+        document.getElementById('rowOrgId').value = this.dataset.orgId;
+        document.getElementById('rowDistrict').value = this.dataset.district;
+        document.getElementById('rowActionForm').submit();
+    });
+});
+
+// Delete row
+document.querySelectorAll('.delete-row-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        if (!confirm('Удалить эту строку?')) return;
+        document.getElementById('rowAction').value = 'delete_row';
+        document.getElementById('rowEntryId').value = this.dataset.entryId;
+        document.getElementById('rowActionForm').submit();
+    });
+});
+
+// Remove org
+document.querySelectorAll('.remove-org-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const name = this.dataset.orgName;
+        if (!confirm(`Удалить организацию «${name}» из отчёта? Все данные по ней будут потеряны.`)) return;
+        document.getElementById('rowAction').value = 'remove_org';
+        document.getElementById('rowOrgId').value = this.dataset.orgId;
+        document.getElementById('rowActionForm').submit();
+    });
+});
+
+// Apply template
+function applyTemplate(tplId) {
+    const msg = tplId === 'empty'
+        ? 'Очистить отчёт? Все данные будут удалены.'
+        : 'Применить шаблон? Текущие данные будут заменены.';
+    if (!confirm(msg)) return;
+    document.getElementById('templateId').value = tplId;
+    document.getElementById('templateForm').submit();
+}
+
+// Auto totals
+function recalcTotals() {
+    const table = document.getElementById('garbageTable');
+    const sums = {};
+    table.querySelectorAll('input[data-col][data-shift]').forEach(inp => {
+        const col = inp.dataset.col, shift = inp.dataset.shift;
+        if (col === 'street') return;
+        const key = col + '_' + shift;
+        sums[key] = (sums[key] || 0) + (parseFloat(inp.value) || 0);
+    });
+    // Объединённый итог: карманы + парковки
+    sums['karmany_parkovok_1'] = (sums['karmany_1'] || 0) + (sums['parkovok_1'] || 0);
+    sums['karmany_parkovok_2'] = (sums['karmany_2'] || 0) + (sums['parkovok_2'] || 0);
+
+    for (const [key, val] of Object.entries(sums)) {
+        const el = document.getElementById('total_' + key);
+        if (el) el.textContent = val ? (Number.isInteger(val) ? val : val.toFixed(2).replace(/\.?0+$/, '')) : '—';
+    }
+    table.querySelectorAll('.totals-row .total-value').forEach(el => {
+        const key = el.id.replace('total_', '');
+        if (!(key in sums)) el.textContent = '—';
+    });
+}
+document.getElementById('garbageTable').addEventListener('input', recalcTotals);
+recalcTotals();
+
+// Unsaved changes
+let formChanged = false;
+const ci = document.getElementById('changeIndicator');
+document.getElementById('garbageForm').addEventListener('input', () => { formChanged = true; if (ci) ci.style.display = ''; });
+document.getElementById('garbageForm').addEventListener('submit', () => { formChanged = false; });
+window.addEventListener('beforeunload', (e) => { if (formChanged) { e.preventDefault(); e.returnValue = ''; } });
+
+// Scroll mirror
+(function() {
+    const w = document.getElementById('tableWrapper'), m = document.getElementById('scrollMirror'), mi = document.getElementById('scrollMirrorInner');
+    function sync() { mi.style.width = w.scrollWidth + 'px'; }
+    sync(); new ResizeObserver(sync).observe(w);
+    let s = false;
+    m.addEventListener('scroll', () => { if (s) return; s=true; w.scrollLeft = m.scrollLeft; s=false; });
+    w.addEventListener('scroll', () => { if (s) return; s=true; m.scrollLeft = w.scrollLeft; s=false; });
+})();
+
+// Keyboard navigation in table: arrows move between cells, no increment on numbers
+(function() {
+    function getAllInputs() {
+        return Array.from(document.getElementById('garbageTable').querySelectorAll('input'));
+    }
+    // Build column index from input's data-col and data-shift to find same-column inputs
+    document.getElementById('garbageTable').addEventListener('keydown', function(e) {
+        const inp = e.target;
+        if (inp.tagName !== 'INPUT') return;
+        const key = e.key;
+        if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+
+        // For number inputs block default increment behavior always
+        if (inp.type === 'number' && (key === 'ArrowUp' || key === 'ArrowDown')) {
+            e.preventDefault();
+        }
+
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            if (inp.type === 'text') {
+                const pos = inp.selectionStart;
+                const len = (inp.value || '').length;
+                if (key === 'ArrowLeft' && pos !== 0) return;
+                if (key === 'ArrowRight' && pos !== len) return;
+            }
+            // number inputs: always navigate (no cursor position on numbers)
+        }
+
+        e.preventDefault();
+
+        const allInputs = getAllInputs();
+        const curIdx = allInputs.indexOf(inp);
+        if (curIdx === -1) return;
+
+        if (key === 'ArrowLeft') {
+            const prev = allInputs[curIdx - 1];
+            if (prev) { prev.focus(); prev.select(); }
+            return;
+        }
+        if (key === 'ArrowRight') {
+            const next = allInputs[curIdx + 1];
+            if (next) { next.focus(); next.select(); }
+            return;
+        }
+
+        // Up/Down: find input in same visual column (same x center)
+        const rect = inp.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        // Filter to same column key + shift to get correct column
+        const col = inp.dataset.col;
+        const shift = inp.dataset.shift;
+        if (col === undefined) return;
+
+        const colInputs = allInputs.filter(i => i.dataset.col === col && i.dataset.shift === shift);
+        const colIdx = colInputs.indexOf(inp);
+        if (key === 'ArrowDown') {
+            const next = colInputs[colIdx + 1];
+            if (next) { next.focus(); next.select(); }
+        } else {
+            const prev = colInputs[colIdx - 1];
+            if (prev) { prev.focus(); prev.select(); }
+        }
+    });
+})();
+
+// Street autocomplete
+(function() {
+    const URL = '{% url "api_garbage_streets" %}';
+    let dd = null, idx = -1, timer = null;
+    function rm() { if (dd) { dd.remove(); dd = null; } idx = -1; }
+    function show(inp, items) {
+        rm(); if (!items.length) return;
+        dd = document.createElement('div'); dd.className = 'street-autocomplete';
+        items.forEach(t => {
+            const d = document.createElement('div'); d.className = 'ac-item'; d.textContent = t;
+            d.addEventListener('mousedown', e => { e.preventDefault(); inp.value = t; inp.dispatchEvent(new Event('input',{bubbles:true})); rm(); });
+            dd.appendChild(d);
+        });
+        const r = inp.getBoundingClientRect();
+        dd.style.left = r.left+'px'; dd.style.top = r.bottom+'px';
+        document.body.appendChild(dd);
+    }
+    function fetch_(inp) {
+        const q = inp.value.trim();
+        if (q.length < 2) { rm(); return; }
+        fetch(URL+'?q='+encodeURIComponent(q)).then(r=>r.json()).then(items => { if (document.activeElement === inp) show(inp, items); }).catch(()=>{});
+    }
+    document.getElementById('garbageTable').addEventListener('input', e => {
+        if (!e.target.classList.contains('street-input')) return;
+        clearTimeout(timer); timer = setTimeout(() => fetch_(e.target), 250);
+    });
+    document.getElementById('garbageTable').addEventListener('keydown', e => {
+        if (!e.target.classList.contains('street-input') || !dd) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!dd) return;
+        }
+        const items = dd.querySelectorAll('.ac-item');
+        if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx+1, items.length-1); items.forEach((el,i) => el.classList.toggle('active', i===idx)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx-1, 0); items.forEach((el,i) => el.classList.toggle('active', i===idx)); }
+        else if (e.key === 'Enter' && idx >= 0) { e.preventDefault(); e.target.value = items[idx].textContent; e.target.dispatchEvent(new Event('input',{bubbles:true})); rm(); }
+        else if (e.key === 'Escape') rm();
+    });
+    document.addEventListener('click', e => { if (!e.target.classList.contains('street-input')) rm(); });
+    document.getElementById('tableWrapper').addEventListener('scroll', rm);
+})();
+
+// Toggle sub_row_labels field visibility
+document.getElementById('newOrgSubRows').addEventListener('change', function() {
+    document.getElementById('subRowLabelsDiv').style.display = this.checked ? '' : 'none';
+});
+</script>
+{% endblock %}

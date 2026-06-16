@@ -1,0 +1,539 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Данные за {{ date_str }}{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div class="d-flex align-items-end gap-2 flex-wrap">
+        {% if prev_date %}
+        <a href="{% url 'day_view' prev_date %}" class="btn btn-outline-secondary btn-nav" title="Предыдущий день">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-nav disabled" title="Предыдущий день"><i class="bi bi-chevron-left"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="page-title mb-0">Отчёт по работам</h1>
+            <div class="page-subtitle">{{ date_str }}{% if current_season %} · {{ current_season.name }}{% endif %}</div>
+        </div>
+        {% if next_date %}
+        <a href="{% url 'day_view' next_date %}" class="btn btn-outline-secondary btn-nav" title="Следующий день">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% endif %}
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'index' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-2"></i>На главную
+        </a>
+        <a href="{% url 'equipment_report_view' date_str %}" class="btn btn-info btn-sm">
+            <i class="bi bi-truck me-2"></i>Техника
+        </a>
+        <a href="{% url 'garbage_view' date_str %}" class="btn btn-warning btn-sm">
+            <i class="bi bi-trash3 me-2"></i>Мусор
+        </a>
+        {% if can_edit or can_create %}
+        <a href="{% url 'day_edit' date_str %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Редактировать
+        </a>
+        {% endif %}
+        <a href="{% url 'export_day_excel' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+    </div>
+</div>
+
+<!-- Общие итоги -->
+<div class="totals-card">
+    <div class="totals-title">
+        <i class="bi bi-calculator me-2"></i>Общие итоги за день
+    </div>
+    <div class="totals-grid">
+        <div class="totals-item">
+            <div class="totals-value">{{ day_total.grand_total_kv_m|format_number }}</div>
+            <div class="totals-label">кв. метры</div>
+        </div>
+        <div class="totals-item">
+            <div class="totals-value">{{ day_total.grand_total_tons|format_number }}</div>
+            <div class="totals-label">тонны</div>
+        </div>
+        <div class="totals-item">
+            <div class="totals-value">{{ day_total.seam_pm_daily|format_number }}</div>
+            <div class="totals-label">п.м. (швы)</div>
+        </div>
+        <div class="totals-item">
+            <div class="totals-value">{{ day_total.grand_total_tons_accumulated|format_number }}</div>
+            <div class="totals-label">тонн (накоп.)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Фильтр -->
+<div class="filter-bar mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text"
+                       class="form-control"
+                       id="orgFilter"
+                       placeholder="Поиск организации..."
+                       onkeyup="filterOrganizations()">
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="action-bar justify-content-lg-end">
+                <button class="btn btn-outline-secondary btn-sm" onclick="showAll(true)">
+                    <i class="bi bi-eye me-1"></i>Показать все
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="showAll(false)">
+                    <i class="bi bi-eye-slash me-1"></i>Только с данными
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Вкладки -->
+<ul class="nav nav-pills mb-3" id="viewTab" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="orgs-tab" data-bs-toggle="tab" data-bs-target="#orgs-content" type="button">
+            <i class="bi bi-building me-2"></i>По организациям
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="totals-tab" data-bs-toggle="tab" data-bs-target="#totals-content" type="button">
+            <i class="bi bi-table me-2"></i>Итоги по видам работ
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="month-tab" data-bs-toggle="tab" data-bs-target="#month-content" type="button">
+            <i class="bi bi-calendar-month me-2"></i>За месяц
+        </button>
+    </li>
+    {% if current_season and season_totals %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="season-tab" data-bs-toggle="tab" data-bs-target="#season-content" type="button">
+            <i class="bi bi-calendar-range me-2"></i>За сезон ({{ current_season.name }})
+        </button>
+    </li>
+    {% endif %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="year-tab" data-bs-toggle="tab" data-bs-target="#year-content" type="button">
+            <i class="bi bi-calendar me-2"></i>За {{ year_label }} год
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="viewTabContent">
+    <!-- Вкладка по организациям -->
+    <div class="tab-pane fade show active" id="orgs-content">
+        {% for org_data in data %}
+        {% with org=org_data.organization %}
+        {% with has_data=org_data|org_has_data %}
+        <div class="view-card {% if has_data %}has-data{% else %}no-data{% endif %}" 
+             data-org-name="{{ org.name|lower }} {{ org.short_name|lower }}">
+            <div class="view-header">
+                <div>
+                    <div class="view-title">{{ org.short_name }}</div>
+                    <div class="view-subtitle">{{ org.name }}</div>
+                </div>
+                {% if has_data %}
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Есть данные</span>
+                {% else %}
+                <span class="badge bg-secondary">Нет данных</span>
+                {% endif %}
+            </div>
+            <div class="work-items">
+                {% for work in org_data.works %}
+                {% with has_value=work.data|work_has_data %}
+                <div class="work-item work-{{ work.work_type.id }} {% if has_value %}has-value{% endif %}">
+                    <div class="work-name">
+                        <span class="work-icon">{{ forloop.counter }}</span>
+                        <span>{{ work.work_type.name }}</span>
+                    </div>
+                    <div class="work-values">
+                        {% if work.work_type.unit_type == 'kvm' %}
+                            <div class="work-value">
+                                {% if work.data.kv_m %}
+                                    {{ work.data.kv_m|format_number }} <small>кв.м</small>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </div>
+                            {% if work.work_type.has_tons %}
+                                <div class="work-subvalue">
+                                    {% if work.data.tons %}
+                                        {{ work.data.tons|format_number }} т
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="work-value">
+                                {% if work.data.kv_m %}
+                                    {{ work.data.kv_m|format_number }} <small>п.м</small>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                        {% if work.data.streets %}
+                        <div class="work-streets">
+                            <i class="bi bi-geo-alt-fill"></i>
+                            {{ work.data.streets|truncatechars:30 }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endwith %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endwith %}
+        {% endwith %}
+        {% endfor %}
+    </div>
+    
+    <!-- Вкладка итогов -->
+    <div class="tab-pane fade" id="totals-content">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Итоги по видам работ</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Вид работ</th>
+                                <th class="text-center" colspan="3">За день</th>
+                                <th class="text-center" colspan="3">Накопительно</th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th class="text-end">кв.м</th>
+                                <th class="text-end">п.м</th>
+                                <th class="text-end">тонны</th>
+                                <th class="text-end">кв.м</th>
+                                <th class="text-end">п.м</th>
+                                <th class="text-end">тонны</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-1">1</span> Литой асфальт</td>
+                                <td class="text-end">{{ day_total.cast_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.cast_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.cast_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.cast_tons_accumulated|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-2">2</span> Рециклер</td>
+                                <td class="text-end">{{ day_total.recycler_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.recycler_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.recycler_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.recycler_tons_accumulated|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-3">3</span> Горячий асфальт (подрядчик){% if day_total.contractor_name %} <small class="text-muted">({{ day_total.contractor_name }})</small>{% endif %}</td>
+                                <td class="text-end">{{ day_total.hot_contractor_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.hot_contractor_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.hot_contractor_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.hot_contractor_tons_accumulated|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-4">4</span> Холодный асфальт</td>
+                                <td class="text-end">{{ day_total.cold_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.cold_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.cold_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.cold_tons_accumulated|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-5">5</span> Горячий асфальт</td>
+                                <td class="text-end">{{ day_total.hot_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.hot_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.hot_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.hot_tons_accumulated|format_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-6">6</span> Заливка швов</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.seam_pm_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.seam_pm_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                            </tr>
+                            <tr>
+                                <td><span class="day-work-badge day-work-badge-7">7</span> БЦМ</td>
+                                <td class="text-end">{{ day_total.bcm_kv_m_daily|format_number }}</td>
+                                <td class="text-end">—</td>
+                                <td class="text-end">{{ day_total.bcm_tons_daily|format_number }}</td>
+                                <td class="text-end fw-bold">{{ day_total.bcm_kv_m_accumulated|format_number }}</td>
+                                <td class="text-end fw-bold">—</td>
+                                <td class="text-end fw-bold">{{ day_total.bcm_tons_accumulated|format_number }}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot class="table-dark">
+                            <tr>
+                                <th>ВСЕГО</th>
+                                <th class="text-end">{{ day_total.grand_total_kv_m|format_number }} кв.м</th>
+                                <th class="text-end">{{ day_total.grand_total_pm|format_number }} п.м</th>
+                                <th class="text-end">{{ day_total.grand_total_tons|format_number }} т</th>
+                                <th class="text-end">{{ day_total.grand_total_kv_m_accumulated|format_number }} кв.м (накоп.)</th>
+                                <th class="text-end">{{ day_total.grand_total_pm_accumulated|format_number }} п.м (накоп.)</th>
+                                <th class="text-end">{{ day_total.grand_total_tons_accumulated|format_number }} т (накоп.)</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вкладка итогов за месяц -->
+    <div class="tab-pane fade" id="month-content">
+        <div class="card">
+            <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-calendar-month me-2"></i>Итоги за {{ date|date:"F Y" }}</h5>
+                <span class="badge bg-light text-dark">{{ month_totals.days_count }} дн. с данными</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="row g-3 p-3">
+                    <div class="col-md-4">
+                        <div class="card text-center border-info">
+                            <div class="card-body">
+                                <h3 class="text-info">{{ month_totals.total_kv_m|format_number }}</h3>
+                                <p class="text-muted mb-0">кв.м</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center border-info">
+                            <div class="card-body">
+                                <h3 class="text-info">{{ month_totals.total_pm|format_number }}</h3>
+                                <p class="text-muted mb-0">п.м</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center border-info">
+                            <div class="card-body">
+                                <h3 class="text-info">{{ month_totals.total_tons|format_number }}</h3>
+                                <p class="text-muted mb-0">тонны</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Вид работ</th>
+                                <th class="text-end">кв.м</th>
+                                <th class="text-end">п.м</th>
+                                <th class="text-end">тонны</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for wt in month_totals.work_types %}
+                            <tr>
+                                <td>{{ wt.name }}</td>
+                                <td class="text-end">{{ wt.kvm|format_number }}</td>
+                                <td class="text-end">{{ wt.pm|format_number }}</td>
+                                <td class="text-end">{{ wt.tons|format_number }}</td>
+                            </tr>
+                            {% endfor %}
+                            <tr class="table-info fw-bold">
+                                <td>Итого за месяц</td>
+                                <td class="text-end">{{ month_totals.total_kv_m|format_number }}</td>
+                                <td class="text-end">{{ month_totals.total_pm|format_number }}</td>
+                                <td class="text-end">{{ month_totals.total_tons|format_number }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if current_season and season_totals %}
+<!-- Вкладка итогов за сезон -->
+<div class="tab-pane fade" id="season-content">
+    <div class="card">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-calendar-range me-2"></i>
+                {{ current_season.name }} ({{ current_season.start_date|date:"d.m.Y" }} — {{ current_season.end_date|date:"d.m.Y" }})
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="row g-3 p-3">
+                <div class="col-md-4">
+                    <div class="card text-center border-success">
+                        <div class="card-body">
+                            <h3 class="text-success">{{ season_totals.total_kv_m|format_number }}</h3>
+                            <p class="text-muted mb-0">кв.м</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center border-success">
+                        <div class="card-body">
+                            <h3 class="text-success">{{ season_totals.total_pm|format_number }}</h3>
+                            <p class="text-muted mb-0">п.м</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center border-success">
+                        <div class="card-body">
+                            <h3 class="text-success">{{ season_totals.total_tons|format_number }}</h3>
+                            <p class="text-muted mb-0">тонны</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Вид работ</th>
+                            <th class="text-end">кв.м</th>
+                            <th class="text-end">п.м</th>
+                            <th class="text-end">тонны</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wt in season_totals.work_types %}
+                        <tr>
+                            <td>{{ wt.name }}</td>
+                            <td class="text-end">{{ wt.kvm|format_number }}</td>
+                            <td class="text-end">{{ wt.pm|format_number }}</td>
+                            <td class="text-end">{{ wt.tons|format_number }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="table-success fw-bold">
+                            <td>Итого за сезон</td>
+                            <td class="text-end">{{ season_totals.total_kv_m|format_number }}</td>
+                            <td class="text-end">{{ season_totals.total_pm|format_number }}</td>
+                            <td class="text-end">{{ season_totals.total_tons|format_number }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Вкладка итогов за год -->
+<div class="tab-pane fade" id="year-content">
+    <div class="card">
+        <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-calendar me-2"></i>Итоги за {{ year_label }} год</h5>
+            <span class="badge bg-dark">{{ year_totals.days_count }} дн. с данными</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="row g-3 p-3">
+                <div class="col-md-4">
+                    <div class="card text-center border-warning">
+                        <div class="card-body">
+                            <h3 class="text-warning">{{ year_totals.total_kv_m|format_number }}</h3>
+                            <p class="text-muted mb-0">кв.м</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center border-warning">
+                        <div class="card-body">
+                            <h3 class="text-warning">{{ year_totals.total_pm|format_number }}</h3>
+                            <p class="text-muted mb-0">п.м</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center border-warning">
+                        <div class="card-body">
+                            <h3 class="text-warning">{{ year_totals.total_tons|format_number }}</h3>
+                            <p class="text-muted mb-0">тонны</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Вид работ</th>
+                            <th class="text-end">кв.м</th>
+                            <th class="text-end">п.м</th>
+                            <th class="text-end">тонны</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wt in year_totals.work_types %}
+                        <tr>
+                            <td>{{ wt.name }}</td>
+                            <td class="text-end">{{ wt.kvm|format_number }}</td>
+                            <td class="text-end">{{ wt.pm|format_number }}</td>
+                            <td class="text-end">{{ wt.tons|format_number }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="table-warning fw-bold">
+                            <td>Итого за год</td>
+                            <td class="text-end">{{ year_totals.total_kv_m|format_number }}</td>
+                            <td class="text-end">{{ year_totals.total_pm|format_number }}</td>
+                            <td class="text-end">{{ year_totals.total_tons|format_number }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterOrganizations() {
+    const filter = document.getElementById('orgFilter').value.toLowerCase();
+    document.querySelectorAll('.view-card').forEach(card => {
+        const orgName = card.dataset.orgName;
+        if (orgName.includes(filter)) {
+            card.classList.remove('hidden');
+        } else {
+            card.classList.add('hidden');
+        }
+    });
+}
+
+function showAll(show) {
+    document.querySelectorAll('.view-card').forEach(card => {
+        if (show) {
+            card.classList.remove('hidden');
+        } else {
+            if (card.classList.contains('no-data')) {
+                card.classList.add('hidden');
+            } else {
+                card.classList.remove('hidden');
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

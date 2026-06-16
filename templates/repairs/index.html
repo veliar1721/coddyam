@@ -1,0 +1,1228 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Статистика - ГКУ НСО ЦОДД{% endblock %}
+
+{% block extra_css %}
+<style>
+:root {
+    --card-radius: 16px;
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.1);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+}
+
+.dashboard-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Stat cards */
+.stat-card {
+    border: none;
+    border-radius: var(--card-radius);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    position: relative;
+}
+.stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 100px; height: 100px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 50%;
+    transform: translate(30%, -30%);
+}
+.stat-card:hover {
+    transform: translateY(-6px);
+    box-shadow: var(--shadow-lg) !important;
+}
+.stat-icon {
+    width: 52px; height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    background: rgba(255,255,255,0.2);
+}
+.stat-value { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.stat-label { font-size: 0.8rem; opacity: 0.85; }
+.stat-sub { font-size: 0.75rem; opacity: 0.65; }
+
+/* Widget cards */
+.widget-card {
+    border: none;
+    border-radius: var(--card-radius);
+    box-shadow: var(--shadow-sm);
+    transition: all 0.3s ease;
+}
+.widget-card:hover {
+    box-shadow: var(--shadow-md);
+}
+.widget-card .card-header {
+    background: transparent;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+    padding: 1rem 1.25rem;
+}
+
+/* Date navigator */
+.date-navigator .btn-nav {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+}
+.date-navigator .btn-nav:hover {
+    transform: scale(1.1);
+}
+
+/* Progress bars */
+.progress-thin { height: 6px; border-radius: 3px; }
+
+/* Top list items */
+.top-item {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid rgba(0,0,0,0.04);
+    transition: background 0.2s;
+}
+.top-item:last-child { border-bottom: none; }
+.top-item:hover { background: rgba(0,0,0,0.02); border-radius: 8px; }
+
+/* Recent date cards */
+.date-item {
+    border-radius: 12px;
+    border: 1px solid rgba(0,0,0,0.06);
+    transition: all 0.2s;
+}
+.date-item:hover {
+    border-color: rgba(25,135,84,0.3);
+    box-shadow: 0 2px 12px rgba(25,135,84,0.08);
+}
+
+/* Chart containers */
+.chart-container { height: 320px; }
+.chart-container-sm { height: 240px; }
+.chart-container-pie { height: 260px; }
+
+/* Season progress */
+.season-progress-track {
+    background: rgba(255,255,255,0.25);
+    border-radius: 6px;
+    height: 12px;
+    overflow: hidden;
+}
+.season-progress-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.8);
+    transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Season badge */
+.season-badge {
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+}
+
+/* Widget toggle */
+.widget-toggle {
+    cursor: pointer;
+    user-select: none;
+}
+
+/* Chart containers */
+.chart-container-sm { height: 240px; }
+.chart-container-pie { height: 260px; }
+
+/* Season progress */
+.season-progress-bar {
+    height: 12px;
+    border-radius: 6px;
+}
+.season-progress-track {
+    background: rgba(255,255,255,0.25);
+    border-radius: 6px;
+    height: 12px;
+    overflow: hidden;
+}
+.season-progress-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.8);
+    transition: width 1s ease;
+}
+
+/* Dashboard animations */
+.widget-item { animation: fadeInUp 0.4s ease-out; }
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes countUp {
+    from { opacity: 0; transform: scale(0.7); }
+    to   { opacity: 1; transform: scale(1); }
+}
+@keyframes slideInRight {
+    from { opacity: 0; transform: translateX(30px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Stat cards — каскадный вход */
+[data-widget="kvm"]    { animation: fadeInUp 0.4s ease-out 0.05s both; }
+[data-widget="tons"]   { animation: fadeInUp 0.4s ease-out 0.15s both; }
+[data-widget="tech"]   { animation: fadeInUp 0.4s ease-out 0.25s both; }
+[data-widget="orgs"]   { animation: fadeInUp 0.4s ease-out 0.35s both; }
+
+/* Значения счётчиков */
+.stat-value { animation: countUp 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.3s both; }
+
+/* Карточки недели / месяца / сезона */
+[data-widget="week_summary"]   { animation: fadeInUp 0.45s ease-out 0.1s both; }
+[data-widget="month_summary"]  { animation: fadeInUp 0.45s ease-out 0.2s both; }
+[data-widget="season_summary"] { animation: fadeInUp 0.45s ease-out 0.3s both; }
+
+/* Топ-листы */
+[data-widget="top_orgs"]  { animation: slideInRight 0.5s ease-out 0.15s both; }
+[data-widget="top_works"] { animation: slideInRight 0.5s ease-out 0.25s both; }
+
+/* График */
+[data-widget="chart"]  { animation: fadeInUp 0.5s ease-out 0.1s both; }
+[data-widget="recent"] { animation: fadeInUp 0.5s ease-out 0.2s both; }
+
+/* Интерактивные диаграммы */
+[data-widget="chart_orgs_pie"]        { animation: fadeInUp 0.5s ease-out 0.1s both; }
+[data-widget="chart_works_bar"]       { animation: fadeInUp 0.5s ease-out 0.2s both; }
+[data-widget="chart_season_progress"] { animation: fadeInUp 0.5s ease-out 0.3s both; }
+
+/* Прогресс-бары сезона */
+.season-progress-fill {
+    transition: width 1.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Глобальный выключатель анимаций */
+body.no-animations [data-widget],
+body.no-animations .stat-value {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn btn-outline-secondary btn-nav" onclick="window.location.href='{% url 'index_date' prev_date %}'">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <div>
+                        <h1 class="dashboard-title mb-0">
+                            <i class="bi bi-bar-chart-line me-2"></i>Статистика
+                        </h1>
+                        <small class="text-muted">{{ today_date }}</small>
+                    </div>
+                    <button class="btn btn-outline-secondary btn-nav" onclick="window.location.href='{% url 'index_date' next_date %}'">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    <div class="d-flex align-items-center gap-2 ms-2">
+                        <input type="date" class="form-control form-control-sm" id="datePicker"
+                               value="{{ current_date|date:'Y-m-d' }}" style="width: 160px;"
+                               title="Перейти к дате">
+                        <button class="btn btn-sm btn-outline-primary" onclick="goToDate()" title="Перейти">
+                            <i class="bi bi-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'reports_list' %}" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-folder me-1"></i>Все отчёты
+                    </a>
+                    {% if can_create %}
+                    <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#dateModal">
+                        <i class="bi bi-calendar-plus me-1"></i>Создать отчёт
+                    </button>
+                    {% endif %}
+                    <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#widgetsModal">
+                        <i class="bi bi-grid-3x3-gap me-1"></i>Виджеты
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active season -->
+    {% if active_season %}
+    <div class="row mb-4 widget-item" data-widget="season">
+        <div class="col-12">
+            <div class="season-badge d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);">
+                <div class="text-white">
+                    <i class="bi bi-calendar-range me-2"></i>
+                    <strong>{{ active_season.name }}</strong>
+                    <span class="opacity-75 ms-2">{{ active_season.start_date|date:"d.m.Y" }} — {{ active_season.end_date|date:"d.m.Y" }}</span>
+                </div>
+                <div>
+                    {% if active_season.is_closed %}
+                    <span class="badge bg-light text-dark">Закрыт</span>
+                    {% else %}
+                    <span class="badge bg-light text-success">Активен</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Main stat cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6 widget-item" data-widget="kvm">
+            <div class="card stat-card shadow-sm h-100" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="card-body text-white p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="stat-label mb-1">Площадь сегодня</p>
+                            <div class="stat-value">{{ today_total_kv_m|format_number }}</div>
+                            <div class="stat-sub mt-1">кв.м</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-grid-3x3"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 widget-item" data-widget="tons">
+            <div class="card stat-card shadow-sm h-100" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                <div class="card-body text-white p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="stat-label mb-1">Тонны сегодня</p>
+                            <div class="stat-value">{{ today_total_tons|format_number }}</div>
+                            <div class="stat-sub mt-1">тонн асфальта</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-truck"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 widget-item" data-widget="tech">
+            <div class="card stat-card shadow-sm h-100" style="background: linear-gradient(135deg, #fc4a1a 0%, #f7b733 100%);">
+                <div class="card-body text-white p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="stat-label mb-1">Техника</p>
+                            <div class="stat-value">{{ today_equip_count }}</div>
+                            <div class="stat-sub mt-1">ед. за смену</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-truck-flatbed"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 widget-item" data-widget="orgs">
+            <div class="card stat-card shadow-sm h-100" style="background: linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%);">
+                <div class="card-body text-white p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="stat-label mb-1">Организации</p>
+                            <div class="stat-value">{{ today_org_count }}<span class="fs-6 opacity-50">/{{ total_org_count }}</span></div>
+                            <div class="stat-sub mt-1">работают сегодня</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-buildings"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Week / Month / Season summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4 widget-item" data-widget="week_summary">
+            <div class="card widget-card h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #667eea, #764ba2); width:44px; height:44px; border-radius:10px;">
+                            <i class="bi bi-calendar-week text-white" style="font-size:20px;"></i>
+                        </div>
+                        <h6 class="mb-0 fw-bold">Последние 7 дней</h6>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-muted small">Площадь</div>
+                            <div class="fw-bold fs-5">{{ week_kv|format_number }}</div>
+                            <div class="text-muted small">кв.м</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Тонны</div>
+                            <div class="fw-bold fs-5">{{ week_tons|format_number }}</div>
+                            <div class="text-muted small">тн</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted small">Дней с данными</div>
+                            <div class="fw-bold fs-5">{{ week_days_count }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 widget-item" data-widget="month_summary">
+            <div class="card widget-card h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #f093fb, #f5576c); width:44px; height:44px; border-radius:10px;">
+                            <i class="bi bi-calendar-month text-white" style="font-size:20px;"></i>
+                        </div>
+                        <h6 class="mb-0 fw-bold">За месяц</h6>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-muted small">Площадь</div>
+                            <div class="fw-bold fs-5">{{ month_kv|format_number }}</div>
+                            <div class="text-muted small">кв.м</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Тонны</div>
+                            <div class="fw-bold fs-5">{{ month_tons|format_number }}</div>
+                            <div class="text-muted small">тн</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted small">Дней с данными</div>
+                            <div class="fw-bold fs-5">{{ month_days_count }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 widget-item" data-widget="season_summary">
+            <div class="card widget-card h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #4facfe, #00f2fe); width:44px; height:44px; border-radius:10px;">
+                            <i class="bi bi-calendar-range text-white" style="font-size:20px;"></i>
+                        </div>
+                        <h6 class="mb-0 fw-bold">За сезон{% if active_season %} ({{ active_season.name }}){% endif %}</h6>
+                    </div>
+                    {% if active_season %}
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-muted small">Площадь</div>
+                            <div class="fw-bold fs-5">{{ season_kv|format_number }}</div>
+                            <div class="text-muted small">кв.м</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Тонны</div>
+                            <div class="fw-bold fs-5">{{ season_tons|format_number }}</div>
+                            <div class="text-muted small">тн</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Ср. площадь/день</div>
+                            <div class="fw-bold">{{ avg_kv|format_number }} кв.м</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Ср. тонн/день</div>
+                            <div class="fw-bold">{{ avg_tons|format_number }} тн</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted small">Дней с данными</div>
+                            <div class="fw-bold">{{ season_days_count }}</div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-2">
+                        <i class="bi bi-calendar-x"></i> Нет активного сезона
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Garbage + Extra data -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6 widget-item" data-widget="garbage_today">
+            <div class="card widget-card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-trash3 me-2 text-warning"></i>Погрузка грязи сегодня
+                    </h6>
+                    <a href="{% url 'garbage_view' today_date %}" class="btn btn-outline-warning btn-sm">
+                        <i class="bi bi-eye me-1"></i>Подробнее
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background: #fff8e1;">
+                                <div class="text-muted small">Работников</div>
+                                <div class="fw-bold fs-4">{{ garbage_workers_today|format_number }}</div>
+                                <div class="text-muted small">чел.</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background: #e3f2fd;">
+                                <div class="text-muted small">Мойка а/дорог</div>
+                                <div class="fw-bold fs-4">{{ garbage_dorog_today|format_number }}</div>
+                                <div class="text-muted small">км</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background: #e8f5e9;">
+                                <div class="text-muted small">Мойка тротуаров</div>
+                                <div class="fw-bold fs-4">{{ garbage_trot_today|format_number }}</div>
+                                <div class="text-muted small">км</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background: #fce4ec;">
+                                <div class="text-muted small">Подметание</div>
+                                <div class="fw-bold fs-4">{{ garbage_podmest_today|format_number }}</div>
+                                <div class="text-muted small">км</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 widget-item" data-widget="extra_today">
+            <div class="card widget-card h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #f093fb, #f5576c); width:44px; height:44px; border-radius:10px;">
+                            <i class="bi bi-clipboard-data text-white" style="font-size:20px;"></i>
+                        </div>
+                        <h6 class="mb-0 fw-bold">Доп. данные</h6>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">УРД</div>
+                            <div class="fw-bold">{{ today_extra.urd|default:0 }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">Деж</div>
+                            <div class="fw-bold">{{ today_extra.dezh|default:0 }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">Бул</div>
+                            <div class="fw-bold">{{ today_extra.bul|default:0 }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">Привл</div>
+                            <div class="fw-bold">{{ today_extra.privl_teh|default:0 }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">С/П</div>
+                            <div class="fw-bold">{{ today_extra.sp|default:0 }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <div class="text-muted small">П/Р</div>
+                            <div class="fw-bold">{{ today_extra.pr|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 widget-item" data-widget="seasons_info">
+            <div class="card widget-card h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #11998e, #38ef7d); width:44px; height:44px; border-radius:10px;">
+                            <i class="bi bi-calendar-check text-white" style="font-size:20px;"></i>
+                        </div>
+                        <h6 class="mb-0 fw-bold">Сезоны</h6>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <div class="text-muted small">Активных</div>
+                            <div class="fw-bold fs-5">{% if active_season %}1{% else %}0{% endif %}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">Закрытых</div>
+                            <div class="fw-bold fs-5">{{ closed_seasons_count }}</div>
+                        </div>
+                        {% if active_season %}
+                        <div class="col-12">
+                            <div class="text-muted small">Текущий</div>
+                            <div class="fw-bold">{{ active_season.name }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Middle row: Top orgs + Top works -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6 widget-item" data-widget="top_orgs">
+            <div class="card widget-card h-100">
+                <div class="card-header">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-trophy me-2 text-warning"></i>Топ организаций сегодня
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    {% for org in top_orgs %}
+                    <div class="top-item px-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary rounded-pill" style="min-width:28px;">{{ forloop.counter }}</span>
+                                <span class="fw-semibold">{{ org.name }}</span>
+                            </div>
+                            <span class="fw-bold text-success">{{ org.kv_m|format_number }} кв.м</span>
+                        </div>
+                        <div class="progress progress-thin mt-1">
+                            {% if top_orgs.0.kv_m %}
+                            <div class="progress-bar bg-success" style="width: {% widthratio org.kv_m top_orgs.0.kv_m 100 %}%"></div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-building"></i>
+                        <p class="mt-2 small">Нет данных за сегодня</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6 widget-item" data-widget="top_works">
+            <div class="card widget-card h-100">
+                <div class="card-header">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-hammer me-2 text-danger"></i>Виды работ сегодня
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    {% for work in top_works %}
+                    <div class="top-item px-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-danger rounded-pill" style="min-width:28px;">{{ forloop.counter }}</span>
+                                <span class="fw-semibold">{{ work.name }}</span>
+                            </div>
+                            <span class="fw-bold text-primary">{{ work.kv_m|format_number }} кв.м</span>
+                        </div>
+                        <div class="progress progress-thin mt-1">
+                            {% if top_works.0.kv_m %}
+                            <div class="progress-bar bg-primary" style="width: {% widthratio work.kv_m top_works.0.kv_m 100 %}%"></div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-tools"></i>
+                        <p class="mt-2 small">Нет данных за сегодня</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart + Recent -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8 widget-item" data-widget="chart">
+            <div class="card widget-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-graph-up me-2 text-success"></i>Динамика работ
+                    </h6>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary active" id="chartTypeBar" onclick="switchChart('bar')">
+                            <i class="bi bi-bar-chart"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="chartTypeLine" onclick="switchChart('line')">
+                            <i class="bi bi-graph-up"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <canvas id="activityChart" class="chart-container"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 widget-item" data-widget="recent">
+            <div class="card widget-card h-100">
+                <div class="card-header">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-clock-history me-2 text-info"></i>Последние отчёты
+                    </h6>
+                </div>
+                <div class="card-body p-2">
+                    {% for item in recent_dates %}
+                    <div class="date-item p-3 mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="mb-0 fw-bold small">{{ item.date_str }}</h6>
+                            <div>
+                                {% if item.has_road %}
+                                <span class="badge bg-success me-1">{{ item.total_kv_m|format_number }} кв.м</span>
+                                {% endif %}
+                                {% if item.has_equip %}
+                                <span class="badge bg-primary"><i class="bi bi-truck"></i></span>
+                                {% endif %}
+                                {% if item.has_garbage %}
+                                <span class="badge bg-warning text-dark"><i class="bi bi-trash3"></i></span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="btn-group w-100 btn-group-sm" role="group">
+                            {% if item.has_road %}
+                            <a href="{% url 'day_view' item.date_str %}" class="btn btn-outline-success">
+                                <i class="bi bi-eye"></i> Ямочный
+                            </a>
+                            {% endif %}
+                            {% if item.has_equip %}
+                            <a href="{% url 'equipment_report_view' item.date_str %}" class="btn btn-outline-primary">
+                                <i class="bi bi-truck"></i> Техника
+                            </a>
+                            {% endif %}
+                            {% if item.has_garbage %}
+                            <a href="{% url 'garbage_view' item.date_str %}" class="btn btn-outline-warning">
+                                <i class="bi bi-trash3"></i> Мусор
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-calendar-x display-4"></i>
+                        <p class="mt-2 small">Пока нет данных</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive charts row -->
+    <div class="row g-3 mb-4">
+        <!-- Donut: org share today -->
+        <div class="col-lg-4 widget-item" data-widget="chart_orgs_pie">
+            <div class="card widget-card h-100">
+                <div class="card-header">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-pie-chart me-2 text-primary"></i>Доля организаций сегодня
+                    </h6>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    {% if top_orgs %}
+                    <canvas id="orgsPieChart" style="height:250px;"></canvas>
+                    {% else %}
+                    <div class="text-center text-muted">
+                        <i class="bi bi-pie-chart display-4 opacity-25"></i>
+                        <p class="mt-2 small">Нет данных за сегодня</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Bar: work types today -->
+        <div class="col-lg-4 widget-item" data-widget="chart_works_bar">
+            <div class="card widget-card h-100">
+                <div class="card-header">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-bar-chart-fill me-2 text-danger"></i>Виды работ (кв.м)
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if top_works %}
+                    <canvas id="worksBarChart" style="height:240px;"></canvas>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-bar-chart display-4 opacity-25"></i>
+                        <p class="mt-2 small">Нет данных за сегодня</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Season progress -->
+        <div class="col-lg-4 widget-item" data-widget="chart_season_progress">
+            <div class="card widget-card h-100 {% if active_season %}text-white{% endif %}"
+                 {% if active_season %}style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);"{% endif %}>
+                <div class="card-header {% if active_season %}border-0 bg-transparent{% endif %}">
+                    <h6 class="mb-0 fw-bold {% if active_season %}text-white{% endif %}">
+                        <i class="bi bi-activity me-2"></i>Прогресс сезона
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if active_season %}
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="small opacity-75">Площадь (кв.м)</span>
+                            <span class="fw-bold">{{ season_kv|format_number }}</span>
+                        </div>
+                        <div class="season-progress-track">
+                            <div class="season-progress-fill" id="progressKv" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="small opacity-75">Тонн асфальта</span>
+                            <span class="fw-bold">{{ season_tons|format_number }}</span>
+                        </div>
+                        <div class="season-progress-track">
+                            <div class="season-progress-fill" id="progressTons" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="small opacity-75">Дней с данными</span>
+                            <span class="fw-bold">{{ season_days_count }}</span>
+                        </div>
+                        <div class="season-progress-track">
+                            <div class="season-progress-fill" id="progressDays" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <canvas id="seasonDonut" style="height:100px; max-height:100px;"></canvas>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-calendar-x display-4 opacity-25"></i>
+                        <p class="mt-2 small">Нет активного сезона</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Date modal -->
+<div class="modal fade" id="dateModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Создать отчёт</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Дата отчёта</label>
+                    <input type="date" class="form-control" id="dateInput" required>
+                </div>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-success" onclick="goToDayEdit()">
+                        <i class="bi bi-clipboard-data me-2"></i>Ямочный ремонт
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="goToTechEdit()">
+                        <i class="bi bi-truck me-2"></i>Техника
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Widgets modal -->
+<div class="modal fade" id="widgetsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-grid-3x3-gap me-2"></i>Настройка виджетов</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-3 small">Включите или отключите виджеты на дашборде:</p>
+                <div class="list-group list-group-flush">
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-grid-3x3 me-2 text-primary"></i>Площадь сегодня</span>
+                        <input type="checkbox" class="form-check-input" id="widget_kvm" onchange="toggleWidget('kvm')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-truck me-2 text-success"></i>Тонны сегодня</span>
+                        <input type="checkbox" class="form-check-input" id="widget_tons" onchange="toggleWidget('tons')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-truck-flatbed me-2 text-warning"></i>Техника</span>
+                        <input type="checkbox" class="form-check-input" id="widget_tech" onchange="toggleWidget('tech')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-buildings me-2 text-info"></i>Организации</span>
+                        <input type="checkbox" class="form-check-input" id="widget_orgs" onchange="toggleWidget('orgs')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-calendar-week me-2" style="color:#667eea"></i>Последние 7 дней</span>
+                        <input type="checkbox" class="form-check-input" id="widget_week_summary" onchange="toggleWidget('week_summary')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-calendar-month me-2" style="color:#f5576c"></i>За месяц</span>
+                        <input type="checkbox" class="form-check-input" id="widget_month_summary" onchange="toggleWidget('month_summary')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-calendar-range me-2" style="color:#4facfe"></i>За сезон</span>
+                        <input type="checkbox" class="form-check-input" id="widget_season_summary" onchange="toggleWidget('season_summary')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-trash3 me-2 text-warning"></i>Погрузка грязи</span>
+                        <input type="checkbox" class="form-check-input" id="widget_garbage_today" onchange="toggleWidget('garbage_today')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-clipboard-data me-2" style="color:#f5576c"></i>Доп. данные</span>
+                        <input type="checkbox" class="form-check-input" id="widget_extra_today" onchange="toggleWidget('extra_today')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-calendar-range me-2" style="color:#4facfe"></i>Сезоны</span>
+                        <input type="checkbox" class="form-check-input" id="widget_seasons_info" onchange="toggleWidget('seasons_info')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-trophy me-2 text-warning"></i>Топ организаций</span>
+                        <input type="checkbox" class="form-check-input" id="widget_top_orgs" onchange="toggleWidget('top_orgs')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-hammer me-2 text-danger"></i>Виды работ</span>
+                        <input type="checkbox" class="form-check-input" id="widget_top_works" onchange="toggleWidget('top_works')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-graph-up me-2 text-success"></i>График работ</span>
+                        <input type="checkbox" class="form-check-input" id="widget_chart" onchange="toggleWidget('chart')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-clock-history me-2 text-info"></i>Последние отчёты</span>
+                        <input type="checkbox" class="form-check-input" id="widget_recent" onchange="toggleWidget('recent')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-calendar-range me-2 text-primary"></i>Активный сезон</span>
+                        <input type="checkbox" class="form-check-input" id="widget_season" onchange="toggleWidget('season')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-pie-chart me-2 text-primary"></i>Доля организаций (диаграмма)</span>
+                        <input type="checkbox" class="form-check-input" id="widget_chart_orgs_pie" onchange="toggleWidget('chart_orgs_pie')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-bar-chart-fill me-2 text-danger"></i>Виды работ (диаграмма)</span>
+                        <input type="checkbox" class="form-check-input" id="widget_chart_works_bar" onchange="toggleWidget('chart_works_bar')">
+                    </label>
+                    <label class="list-group-item widget-toggle d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-activity me-2 text-info"></i>Прогресс сезона</span>
+                        <input type="checkbox" class="form-check-input" id="widget_chart_season_progress" onchange="toggleWidget('chart_season_progress')">
+                    </label>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="resetWidgets()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Сбросить по умолчанию
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// === Main activity chart (switchable bar/line) ===
+const chartLabels = {{ chart_labels|safe }};
+const chartKvData = {{ chart_kv_data|safe }};
+const chartTonsData = {{ chart_tons_data|safe }};
+
+let activityChart = null;
+
+function buildActivityChart(type) {
+    const ctx = document.getElementById('activityChart');
+    if (!ctx) return;
+    if (activityChart) activityChart.destroy();
+    activityChart = new Chart(ctx.getContext('2d'), {
+        type: type,
+        data: {
+            labels: chartLabels,
+            datasets: [
+                {
+                    label: 'Кв. метры',
+                    data: chartKvData,
+                    borderColor: '#667eea',
+                    backgroundColor: type === 'bar' ? 'rgba(102,126,234,0.7)' : 'rgba(102,126,234,0.1)',
+                    borderWidth: type === 'bar' ? 1 : 3,
+                    fill: type !== 'bar',
+                    tension: 0.4,
+                    yAxisID: 'y'
+                },
+                {
+                    label: 'Тонны',
+                    data: chartTonsData,
+                    borderColor: '#38ef7d',
+                    backgroundColor: type === 'bar' ? 'rgba(56,239,125,0.7)' : 'rgba(56,239,125,0.1)',
+                    borderWidth: type === 'bar' ? 1 : 2,
+                    fill: type !== 'bar',
+                    tension: 0.4,
+                    borderDash: type === 'bar' ? [] : [5, 5],
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: true, position: 'top' },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('ru')}`
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true, position: 'left',
+                    grid: { color: 'rgba(0,0,0,0.05)' },
+                    title: { display: true, text: 'кв.м' }
+                },
+                y1: {
+                    beginAtZero: true, position: 'right',
+                    grid: { drawOnChartArea: false },
+                    title: { display: true, text: 'тн' }
+                },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+}
+
+function switchChart(type) {
+    buildActivityChart(type);
+    document.getElementById('chartTypeBar').classList.toggle('active', type === 'bar');
+    document.getElementById('chartTypeLine').classList.toggle('active', type === 'line');
+}
+
+// === Orgs pie chart ===
+{% if top_orgs %}
+(function() {
+    const pieCtx = document.getElementById('orgsPieChart');
+    if (!pieCtx) return;
+    const orgLabels = [{% for o in top_orgs %}'{{ o.name|truncatechars:20 }}'{% if not forloop.last %},{% endif %}{% endfor %}];
+    const orgData   = [{% for o in top_orgs %}{{ o.kv_m }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const colors = ['#667eea','#38ef7d','#fc4a1a','#2193b0','#f093fb','#11998e','#f7b733'];
+    new Chart(pieCtx.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: orgLabels,
+            datasets: [{ data: orgData, backgroundColor: colors.slice(0, orgLabels.length), hoverOffset: 8 }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 14 } },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.label}: ${ctx.parsed.toLocaleString('ru')} кв.м`
+                    }
+                }
+            }
+        }
+    });
+})();
+{% endif %}
+
+// === Works bar chart ===
+{% if top_works %}
+(function() {
+    const barCtx = document.getElementById('worksBarChart');
+    if (!barCtx) return;
+    const wLabels = [{% for w in top_works %}'{{ w.name|truncatechars:18 }}'{% if not forloop.last %},{% endif %}{% endfor %}];
+    const wData   = [{% for w in top_works %}{{ w.kv_m }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    new Chart(barCtx.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: wLabels,
+            datasets: [{
+                label: 'кв.м',
+                data: wData,
+                backgroundColor: wData.map((_, i) => `hsl(${i * 42 + 10}, 70%, 55%)`),
+                borderRadius: 6
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: ctx => `${ctx.parsed.x.toLocaleString('ru')} кв.м` } }
+            },
+            scales: {
+                x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+})();
+{% endif %}
+
+// === Season progress bars & donut ===
+{% if active_season %}
+(function() {
+    const seasonKv   = {{ season_kv }};
+    const seasonTons = {{ season_tons }};
+    const seasonDays = {{ season_days_count }};
+    const weekKv     = {{ week_kv }};
+
+    // Progress bars fill (relative to season elapsed days)
+    const daysInSeason = Math.max(1,
+        (new Date('{{ active_season.end_date|date:"Y-m-d" }}') - new Date('{{ active_season.start_date|date:"Y-m-d" }}')) / 86400000 + 1
+    );
+    const seasonProgress = (seasonDays / daysInSeason) * 100;
+
+    function animateFill(id, pct) {
+        setTimeout(() => {
+            const el = document.getElementById(id);
+            if (el) el.style.width = Math.min(pct, 100) + '%';
+        }, 300);
+    }
+    animateFill('progressKv',   seasonProgress);
+    animateFill('progressTons', seasonProgress);
+    animateFill('progressDays', seasonProgress);
+
+    // Mini donut: season kv vs week kv
+    const donutCtx = document.getElementById('seasonDonut');
+    if (donutCtx && (seasonKv > 0 || weekKv > 0)) {
+        new Chart(donutCtx.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['За сезон (кв.м)', 'За 7 дней (кв.м)'],
+                datasets: [{
+                    data: [seasonKv, weekKv],
+                    backgroundColor: ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.25)'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: { display: true, position: 'bottom', labels: { color: '#fff', font: { size: 10 }, boxWidth: 10 } },
+                    tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed.toLocaleString('ru')}` } }
+                }
+            }
+        });
+    }
+})();
+{% endif %}
+
+// === Widget management ===
+const WIDGETS_KEY = 'dashboard_widgets_v4';
+const DEFAULT_WIDGETS = [
+    'kvm', 'tons', 'tech', 'orgs',
+    'week_summary', 'month_summary', 'season_summary',
+    'garbage_today', 'extra_today', 'seasons_info',
+    'top_orgs', 'top_works',
+    'chart', 'recent', 'season',
+    'chart_orgs_pie', 'chart_works_bar', 'chart_season_progress'
+];
+
+function loadWidgetSettings() {
+    const saved = localStorage.getItem(WIDGETS_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_WIDGETS;
+}
+
+function saveWidgetSettings(visibleWidgets) {
+    localStorage.setItem(WIDGETS_KEY, JSON.stringify(visibleWidgets));
+}
+
+function applyWidgetSettings() {
+    const visibleWidgets = loadWidgetSettings();
+    document.querySelectorAll('.widget-item').forEach(widget => {
+        const widgetId = widget.dataset.widget;
+        widget.style.display = visibleWidgets.includes(widgetId) ? '' : 'none';
+    });
+}
+
+function toggleWidget(widgetId) {
+    let visibleWidgets = loadWidgetSettings();
+    if (visibleWidgets.includes(widgetId)) {
+        visibleWidgets = visibleWidgets.filter(w => w !== widgetId);
+    } else {
+        visibleWidgets.push(widgetId);
+    }
+    saveWidgetSettings(visibleWidgets);
+    applyWidgetSettings();
+}
+
+function resetWidgets() {
+    localStorage.setItem(WIDGETS_KEY, JSON.stringify(DEFAULT_WIDGETS));
+    applyWidgetSettings();
+    // Обновить чекбоксы
+    DEFAULT_WIDGETS.forEach(id => {
+        const cb = document.getElementById('widget_' + id);
+        if (cb) cb.checked = true;
+    });
+    document.querySelectorAll('#widgetsModal input[type="checkbox"]').forEach(cb => {
+        if (!DEFAULT_WIDGETS.includes(cb.id.replace('widget_', ''))) {
+            cb.checked = false;
+        }
+    });
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', function() {
+    buildActivityChart('bar');
+    applyWidgetSettings();
+    const visibleWidgets = loadWidgetSettings();
+    document.querySelectorAll('#widgetsModal input[type="checkbox"]').forEach(cb => {
+        const id = cb.id.replace('widget_', '');
+        cb.checked = visibleWidgets.includes(id);
+    });
+});
+
+// === Date navigation ===
+function goToDayEdit() {
+    const date = document.getElementById('dateInput').value;
+    if (date) {
+        const parts = date.split('-');
+        const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+        window.location.href = '/day/' + dateStr + '/edit/';
+    }
+}
+
+function goToTechEdit() {
+    const date = document.getElementById('dateInput').value;
+    if (date) {
+        const parts = date.split('-');
+        const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+        window.location.href = '/equipment/' + dateStr + '/edit/';
+    }
+}
+
+function goToDate() {
+    const date = document.getElementById('datePicker').value;
+    if (date) {
+        const parts = date.split('-');
+        const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+        window.location.href = '/stats/' + dateStr + '/';
+    }
+}
+
+// Enter по полю даты
+document.addEventListener('DOMContentLoaded', function() {
+    const dp = document.getElementById('datePicker');
+    if (dp) {
+        dp.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); goToDate(); }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+
+# Django
+*.sqlite3
+db.sqlite3
+test_db.sqlite3
+local_settings.py
+test_settings.py
+.env
+
+# Logs
+*.log
+django.log
+
+# Backups
+backups/
+backup_db.sql
+*.dump
+dump.sql
+
+# IDE / local tools
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+skills-lock.json
+
+# Screenshots / temp files
+Screenshot_*.png
+*.ods
+
+# Node (if mobile app is included)
+node_modules/
+dist/

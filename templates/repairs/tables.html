@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+
+{% block title %}Выбор таблицы - Учёт ремонта дорог{% endblock %}
+
+{% block extra_css %}
+<style>
+.table-card {
+    border: none;
+    border-radius: 16px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    height: 100%;
+}
+
+.table-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 35px rgba(0,0,0,0.1) !important;
+}
+
+.table-card .card-body {
+    padding: 2rem;
+    text-align: center;
+}
+
+.table-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    margin: 0 auto 1.5rem;
+}
+
+.table-icon.yamoch {
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+    color: white;
+}
+
+.table-icon.tech {
+    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+    color: white;
+}
+
+.table-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.table-desc {
+    color: #6c757d;
+    margin-bottom: 1.5rem;
+}
+
+.date-input-container {
+    max-width: 300px;
+    margin: 0 auto;
+}
+
+.welcome-title {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <!-- Приветствие -->
+    <div class="row mb-5">
+        <div class="col-12 text-center">
+            <h1 class="welcome-title mb-3">
+                <i class="bi bi-person-workspace me-3"></i>Добро пожаловать, {{ user.username }}!
+            </h1>
+            <p class="lead text-muted">Выберите тип отчёта для заполнения</p>
+        </div>
+    </div>
+
+    <!-- Выбор таблицы -->
+    <div class="row justify-content-center g-4">
+        <div class="col-md-5">
+            <div class="card table-card shadow" onclick="selectTable('yamoch')">
+                <div class="card-body">
+                    <div class="table-icon yamoch">
+                        <i class="bi bi-clipboard-data"></i>
+                    </div>
+                    <h3 class="table-title">Ямочный ремонт</h3>
+                    <p class="table-desc">Ввод данных по работам на дорогах: холодный асфальт, рециклер, горячий асфальт и другие виды работ</p>
+                    <div class="date-input-container" id="yamoch-date" style="display: none;">
+                        <div class="input-group">
+                            <input type="date" class="form-control" id="yamochDateInput">
+                            <button class="btn btn-success" type="button" onclick="goToTable('yamoch', event)">
+                                <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-success" id="yamoch-btn">
+                        <i class="bi bi-pencil me-2"></i>Заполнить
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-5">
+            <div class="card table-card shadow" onclick="selectTable('tech')">
+                <div class="card-body">
+                    <div class="table-icon tech">
+                        <i class="bi bi-truck"></i>
+                    </div>
+                    <h3 class="table-title">Техника</h3>
+                    <p class="table-desc">Ввод данных по технике: погрузчики, илососы, скандии, самосвалы и другая спецтехника</p>
+                    <div class="date-input-container" id="tech-date" style="display: none;">
+                        <div class="input-group">
+                            <input type="date" class="form-control" id="techDateInput">
+                            <button class="btn btn-primary" type="button" onclick="goToTable('tech', event)">
+                                <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-primary" id="tech-btn">
+                        <i class="bi bi-pencil me-2"></i>Заполнить
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card table-card shadow" onclick="selectTable('garbage')" style="--bs-card-cap-bg: #fff8e1;">
+                <div class="card-body">
+                    <div class="table-icon" style="background: linear-gradient(135deg, #f9a825 0%, #f57f17 100%); color: white;">
+                        <i class="bi bi-trash3"></i>
+                    </div>
+                    <h3 class="table-title">Мусор</h3>
+                    <p class="table-desc">Погрузка грязи: мойка дорог, тротуаров, знаков, ограждений и другие работы по уборке</p>
+                    <div class="date-input-container" id="garbage-date" style="display: none;">
+                        <div class="input-group">
+                            <input type="date" class="form-control" id="garbageDateInput">
+                            <button class="btn btn-warning" type="button" onclick="goToTable('garbage', event)">
+                                <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-warning" id="garbage-btn">
+                        <i class="bi bi-pencil me-2"></i>Заполнить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Быстрые ссылки -->
+    <div class="row mt-5">
+        <div class="col-12 text-center">
+            <a href="{% url 'reports_list' %}" class="btn btn-outline-secondary me-2">
+                <i class="bi bi-archive me-2"></i>Архив отчётов
+            </a>
+            <a href="{% url 'index' %}" class="btn btn-outline-success">
+                <i class="bi bi-bar-chart-line me-2"></i>Статистика
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let selectedTable = null;
+
+function selectTable(type) {
+    // Скрываем все инпуты дат
+    document.getElementById('yamoch-date').style.display = 'none';
+    document.getElementById('tech-date').style.display = 'none';
+    document.getElementById('garbage-date').style.display = 'none';
+    document.getElementById('yamoch-btn').style.display = 'inline-block';
+    document.getElementById('tech-btn').style.display = 'inline-block';
+    document.getElementById('garbage-btn').style.display = 'inline-block';
+
+    // Показываем выбранный инпут
+    selectedTable = type;
+    document.getElementById(type + '-date').style.display = 'block';
+    document.getElementById(type + '-btn').style.display = 'none';
+
+    // Фокус на инпут
+    setTimeout(() => {
+        document.getElementById(type + 'DateInput').focus();
+    }, 100);
+}
+
+function goToTable(type, event) {
+    event.stopPropagation();
+    const dateInput = document.getElementById(type + 'DateInput').value;
+
+    if (!dateInput) {
+        alert('Пожалуйста, выберите дату');
+        return;
+    }
+
+    const parts = dateInput.split('-');
+    const dateStr = parts[2] + '.' + parts[1] + '.' + parts[0];
+
+    if (type === 'yamoch') {
+        window.location.href = '/day/' + dateStr + '/edit/';
+    } else if (type === 'tech') {
+        window.location.href = '/equipment/' + dateStr + '/edit/';
+    } else if (type === 'garbage') {
+        window.location.href = '/garbage/' + dateStr + '/edit/';
+    }
+}
+
+// Обработка Enter в инпутах дат
+document.getElementById('yamochDateInput')?.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        goToTable('yamoch', e);
+    }
+});
+
+document.getElementById('techDateInput')?.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        goToTable('tech', e);
+    }
+});
+
+document.getElementById('garbageDateInput')?.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        goToTable('garbage', e);
+    }
+});
+</script>
+{% endblock %}

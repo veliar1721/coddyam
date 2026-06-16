@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Управление пользователями{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 700px;">
+    <h4 class="mb-4"><i class="bi bi-people me-2"></i>Управление пользователями</h4>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Пользователь</th>
+                    <th>Роль</th>
+                    <th style="width: 120px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in user_list %}
+                <tr>
+                    <td>
+                        <strong>{{ u.username }}</strong>
+                        {% if u.is_self %}<span class="badge bg-secondary ms-1">вы</span>{% endif %}
+                    </td>
+                    <td>
+                        <form method="post" class="d-flex align-items-center gap-2" id="form-{{ u.id }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <select name="role" class="form-select form-select-sm" style="width: auto;" {% if u.is_self %}disabled{% endif %}
+                                    onchange="document.getElementById('btn-{{ u.id }}').style.display='inline-block'">
+                                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Администратор</option>
+                                <option value="moderator" {% if u.role == 'moderator' %}selected{% endif %}>Модератор</option>
+                                <option value="operator" {% if u.role == 'operator' %}selected{% endif %}>Оператор</option>
+                                <option value="user" {% if u.role == 'user' %}selected{% endif %}>Пользователь</option>
+                            </select>
+                    </td>
+                    <td>
+                            {% if not u.is_self %}
+                            <button type="submit" id="btn-{{ u.id }}" class="btn btn-sm btn-primary" style="display:none;">
+                                <i class="bi bi-check-lg"></i>
+                            </button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

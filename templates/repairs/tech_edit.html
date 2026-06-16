@@ -1,0 +1,572 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Редактирование отчёта по технике - {{ date_str }}{% endblock %}
+
+{% block content %}
+<!-- Навигация -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="date-navigator d-flex justify-content-between align-items-center">
+            <a href="{% url 'equipment_report_view' date_str %}" class="btn btn-nav btn-outline-secondary">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            <div class="text-center">
+                <h2 class="mb-0 fw-bold">{{ date_str }}</h2>
+                <small class="text-muted">Редактирование техники</small>
+            </div>
+            <button class="btn btn-nav btn-success" onclick="document.getElementById('techForm').submit();">
+                <i class="bi bi-check-lg"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Кнопки управления -->
+<div class="mb-3 d-flex gap-2 px-2">
+    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addOrgModal">
+        <i class="bi bi-plus-lg me-2"></i>Добавить организацию
+    </button>
+    {% if not is_operator %}
+    <button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteSelectedRows()">
+        <i class="bi bi-trash me-2"></i>Удалить выбранные
+    </button>
+    {% endif %}
+    <a href="{% url 'export_tech_excel' date_str %}" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-file-earmark-excel me-2"></i>Экспорт
+    </a>
+</div>
+
+<!-- Форма -->
+<form method="post" id="techForm">
+{% csrf_token %}
+<div class="card mx-2">
+    <div class="card-header text-white d-flex justify-content-between" style="background: linear-gradient(135deg, #198754 0%, #146c43 100%) !important;">
+        <h4 class="mb-0"><i class="bi bi-truck me-2"></i>Отчёт по технике</h4>
+        <button type="submit" class="btn btn-light btn-sm">
+            <i class="bi bi-save me-2"></i>Сохранить
+        </button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive" style="overflow-x: auto;">
+            <table class="table table-bordered table-sm tech-edit-table mb-0">
+                <thead class="table-light">
+                    <tr class="text-center">
+                        <th rowspan="2" style="width: 30px;"><input type="checkbox" class="form-check-input" id="selectAll"></th>
+                        <th rowspan="2">Учр.</th>
+                        <th rowspan="2" style="width: 25px;">Р</th>
+                        <th colspan="2">П/М</th>
+                        <th colspan="2">Керхер</th>
+                        <th colspan="2">Илосос</th>
+                        <th colspan="4">Скандия</th>
+                        <th colspan="4">ВПМ, МКМ, ВКМ, СВИППЕР</th>
+                        <th colspan="4">Л/п+ПУМА</th>
+                        <th colspan="2">МТЗ</th>
+                        <th colspan="2">Погр</th>
+                        <th colspan="2">Грейд</th>
+                        <th colspan="2">КДМ</th>
+                        <th colspan="5">С/С 1</th>
+                        <th colspan="5">С/С 2</th>
+                    </tr>
+                    <tr class="text-center">
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>тн</th><th>2</th><th>тн</th>
+                        <th>1</th><th>тн</th><th>2</th><th>тн</th>
+                        <th>1</th><th>тн</th><th>2</th><th>тн</th>
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>2</th>
+                        <th>1</th><th>2</th>
+                        <th>кол</th><th>прив</th><th>м³</th><th>м³ сн</th><th>тн</th>
+                        <th>кол</th><th>прив</th><th>м³</th><th>м³ сн</th><th>тн</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for org in tech_data.orgs %}
+                        {% if org.has_districts %}
+                            <!-- Центральный район -->
+                            <tr>
+                                <td class="text-center"><input type="checkbox" class="form-check-input row-checkbox" name="checkbox_{{ org.org_id }}__Ц" value="{{ org.org_id }}"></td>
+                                <td rowspan="3" class="align-middle fw-bold">{{ org.short_name }}</td>
+                                <td class="text-center">Ц</td>
+                                {% with d=org.districts.Ц %}
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__pm_1sm" data-col="pm_1sm" value="{{ d.pm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__pm_2sm" data-col="pm_2sm" value="{{ d.pm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__kerher_1sm" data-col="kerher_1sm" value="{{ d.kerher_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__kerher_2sm" data-col="kerher_2sm" value="{{ d.kerher_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ilosos_1sm" data-col="ilosos_1sm" value="{{ d.ilosos_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ilosos_2sm" data-col="ilosos_2sm" value="{{ d.ilosos_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__skandia_1sm" data-col="skandia_1sm" value="{{ d.skandia_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__skandia_tn_1" data-col="skandia_tn_1" value="{{ d.skandia_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__skandia_2sm" data-col="skandia_2sm" value="{{ d.skandia_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__skandia_tn_2" data-col="skandia_tn_2" value="{{ d.skandia_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__vpm_mkm_vkm_svipper_1sm" data-col="vpm_mkm_vkm_svipper_1sm" value="{{ d.vpm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__vpm_mkm_vkm_svipper_tn" data-col="vpm_mkm_vkm_svipper_tn" value="{{ d.vpm_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__vpm_mkm_vkm_svipper_2sm" data-col="vpm_mkm_vkm_svipper_2sm" value="{{ d.vpm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__vpm_mkm_vkm_svipper_tn_2" data-col="vpm_mkm_vkm_svipper_tn_2" value="{{ d.vpm_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__lp_puma_1sm" data-col="lp_puma_1sm" value="{{ d.lp_puma_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__lp_puma_tn_1" data-col="lp_puma_tn_1" value="{{ d.lp_puma_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__lp_puma_2sm" data-col="lp_puma_2sm" value="{{ d.lp_puma_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__lp_puma_tn_2" data-col="lp_puma_tn_2" value="{{ d.lp_puma_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__mtz_1sm" data-col="mtz_1sm" value="{{ d.mtz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__mtz_2sm" data-col="mtz_2sm" value="{{ d.mtz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__pogruz_1sm" data-col="pogruz_1sm" value="{{ d.pogruz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__pogruz_2sm" data-col="pogruz_2sm" value="{{ d.pogruz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__greider_1sm" data-col="greider_1sm" value="{{ d.greider_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__greider_2sm" data-col="greider_2sm" value="{{ d.greider_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__kdm_1sm" data-col="kdm_1sm" value="{{ d.kdm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__kdm_2sm" data-col="kdm_2sm" value="{{ d.kdm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss1_kol" data-col="ss1_kol" value="{{ d.ss1_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss1_priv" data-col="ss1_priv" value="{{ d.ss1_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss1_m3" data-col="ss1_m3" value="{{ d.ss1_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss1_m3_sneg" data-col="ss1_m3_sneg" value="{{ d.ss1_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss1_tn" data-col="ss1_tn" value="{{ d.ss1_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss2_kol" data-col="ss2_kol" value="{{ d.ss2_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss2_priv" data-col="ss2_priv" value="{{ d.ss2_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss2_m3" data-col="ss2_m3" value="{{ d.ss2_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss2_m3_sneg" data-col="ss2_m3_sneg" value="{{ d.ss2_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ц__ss2_tn" data-col="ss2_tn" value="{{ d.ss2_tn|input_value }}" step="0.01"></td>
+                                {% endwith %}
+                            </tr>
+                            <!-- Железнодорожный район -->
+                            <tr>
+                                <td class="text-center"><input type="checkbox" class="form-check-input row-checkbox" name="checkbox_{{ org.org_id }}__Ж" value="{{ org.org_id }}"></td>
+                                <td class="text-center">Ж</td>
+                                {% with d=org.districts.Ж %}
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__pm_1sm" data-col="pm_1sm" value="{{ d.pm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__pm_2sm" data-col="pm_2sm" value="{{ d.pm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__kerher_1sm" data-col="kerher_1sm" value="{{ d.kerher_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__kerher_2sm" data-col="kerher_2sm" value="{{ d.kerher_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ilosos_1sm" data-col="ilosos_1sm" value="{{ d.ilosos_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ilosos_2sm" data-col="ilosos_2sm" value="{{ d.ilosos_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__skandia_1sm" data-col="skandia_1sm" value="{{ d.skandia_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__skandia_tn_1" data-col="skandia_tn_1" value="{{ d.skandia_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__skandia_2sm" data-col="skandia_2sm" value="{{ d.skandia_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__skandia_tn_2" data-col="skandia_tn_2" value="{{ d.skandia_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__vpm_mkm_vkm_svipper_1sm" data-col="vpm_mkm_vkm_svipper_1sm" value="{{ d.vpm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__vpm_mkm_vkm_svipper_tn" data-col="vpm_mkm_vkm_svipper_tn" value="{{ d.vpm_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__vpm_mkm_vkm_svipper_2sm" data-col="vpm_mkm_vkm_svipper_2sm" value="{{ d.vpm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__vpm_mkm_vkm_svipper_tn_2" data-col="vpm_mkm_vkm_svipper_tn_2" value="{{ d.vpm_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__lp_puma_1sm" data-col="lp_puma_1sm" value="{{ d.lp_puma_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__lp_puma_tn_1" data-col="lp_puma_tn_1" value="{{ d.lp_puma_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__lp_puma_2sm" data-col="lp_puma_2sm" value="{{ d.lp_puma_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__lp_puma_tn_2" data-col="lp_puma_tn_2" value="{{ d.lp_puma_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__mtz_1sm" data-col="mtz_1sm" value="{{ d.mtz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__mtz_2sm" data-col="mtz_2sm" value="{{ d.mtz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__pogruz_1sm" data-col="pogruz_1sm" value="{{ d.pogruz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__pogruz_2sm" data-col="pogruz_2sm" value="{{ d.pogruz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__greider_1sm" data-col="greider_1sm" value="{{ d.greider_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__greider_2sm" data-col="greider_2sm" value="{{ d.greider_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__kdm_1sm" data-col="kdm_1sm" value="{{ d.kdm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__kdm_2sm" data-col="kdm_2sm" value="{{ d.kdm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss1_kol" data-col="ss1_kol" value="{{ d.ss1_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss1_priv" data-col="ss1_priv" value="{{ d.ss1_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss1_m3" data-col="ss1_m3" value="{{ d.ss1_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss1_m3_sneg" data-col="ss1_m3_sneg" value="{{ d.ss1_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss1_tn" data-col="ss1_tn" value="{{ d.ss1_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss2_kol" data-col="ss2_kol" value="{{ d.ss2_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss2_priv" data-col="ss2_priv" value="{{ d.ss2_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss2_m3" data-col="ss2_m3" value="{{ d.ss2_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss2_m3_sneg" data-col="ss2_m3_sneg" value="{{ d.ss2_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__Ж__ss2_tn" data-col="ss2_tn" value="{{ d.ss2_tn|input_value }}" step="0.01"></td>
+                                {% endwith %}
+                            </tr>
+                            <!-- Заельцовский район -->
+                            <tr>
+                                <td class="text-center"><input type="checkbox" class="form-check-input row-checkbox" name="checkbox_{{ org.org_id }}__З" value="{{ org.org_id }}"></td>
+                                <td class="text-center">З</td>
+                                {% with d=org.districts.З %}
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__pm_1sm" data-col="pm_1sm" value="{{ d.pm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__pm_2sm" data-col="pm_2sm" value="{{ d.pm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__kerher_1sm" data-col="kerher_1sm" value="{{ d.kerher_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__kerher_2sm" data-col="kerher_2sm" value="{{ d.kerher_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ilosos_1sm" data-col="ilosos_1sm" value="{{ d.ilosos_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ilosos_2sm" data-col="ilosos_2sm" value="{{ d.ilosos_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__skandia_1sm" data-col="skandia_1sm" value="{{ d.skandia_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__skandia_tn_1" data-col="skandia_tn_1" value="{{ d.skandia_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__skandia_2sm" data-col="skandia_2sm" value="{{ d.skandia_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__skandia_tn_2" data-col="skandia_tn_2" value="{{ d.skandia_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__vpm_mkm_vkm_svipper_1sm" data-col="vpm_mkm_vkm_svipper_1sm" value="{{ d.vpm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__vpm_mkm_vkm_svipper_tn" data-col="vpm_mkm_vkm_svipper_tn" value="{{ d.vpm_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__vpm_mkm_vkm_svipper_2sm" data-col="vpm_mkm_vkm_svipper_2sm" value="{{ d.vpm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__vpm_mkm_vkm_svipper_tn_2" data-col="vpm_mkm_vkm_svipper_tn_2" value="{{ d.vpm_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__lp_puma_1sm" data-col="lp_puma_1sm" value="{{ d.lp_puma_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__lp_puma_tn_1" data-col="lp_puma_tn_1" value="{{ d.lp_puma_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__lp_puma_2sm" data-col="lp_puma_2sm" value="{{ d.lp_puma_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__lp_puma_tn_2" data-col="lp_puma_tn_2" value="{{ d.lp_puma_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__mtz_1sm" data-col="mtz_1sm" value="{{ d.mtz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__mtz_2sm" data-col="mtz_2sm" value="{{ d.mtz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__pogruz_1sm" data-col="pogruz_1sm" value="{{ d.pogruz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__pogruz_2sm" data-col="pogruz_2sm" value="{{ d.pogruz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__greider_1sm" data-col="greider_1sm" value="{{ d.greider_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__greider_2sm" data-col="greider_2sm" value="{{ d.greider_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__kdm_1sm" data-col="kdm_1sm" value="{{ d.kdm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__kdm_2sm" data-col="kdm_2sm" value="{{ d.kdm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss1_kol" data-col="ss1_kol" value="{{ d.ss1_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss1_priv" data-col="ss1_priv" value="{{ d.ss1_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss1_m3" data-col="ss1_m3" value="{{ d.ss1_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss1_m3_sneg" data-col="ss1_m3_sneg" value="{{ d.ss1_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss1_tn" data-col="ss1_tn" value="{{ d.ss1_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss2_kol" data-col="ss2_kol" value="{{ d.ss2_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss2_priv" data-col="ss2_priv" value="{{ d.ss2_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss2_m3" data-col="ss2_m3" value="{{ d.ss2_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss2_m3_sneg" data-col="ss2_m3_sneg" value="{{ d.ss2_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}__З__ss2_tn" data-col="ss2_tn" value="{{ d.ss2_tn|input_value }}" step="0.01"></td>
+                                {% endwith %}
+                            </tr>
+                        {% else %}
+                            <!-- Организации без районов -->
+                            <tr>
+                                <td class="text-center"><input type="checkbox" class="form-check-input row-checkbox" name="checkbox_{{ org.org_id }}" value="{{ org.org_id }}"></td>
+                                <td class="align-middle fw-bold">{{ org.short_name }}</td>
+                                <td class="text-center">-</td>
+                                {% with d=org.data %}
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____pm_1sm" data-col="pm_1sm" value="{{ d.pm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____pm_2sm" data-col="pm_2sm" value="{{ d.pm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____kerher_1sm" data-col="kerher_1sm" value="{{ d.kerher_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____kerher_2sm" data-col="kerher_2sm" value="{{ d.kerher_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ilosos_1sm" data-col="ilosos_1sm" value="{{ d.ilosos_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ilosos_2sm" data-col="ilosos_2sm" value="{{ d.ilosos_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____skandia_1sm" data-col="skandia_1sm" value="{{ d.skandia_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____skandia_tn_1" data-col="skandia_tn_1" value="{{ d.skandia_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____skandia_2sm" data-col="skandia_2sm" value="{{ d.skandia_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____skandia_tn_2" data-col="skandia_tn_2" value="{{ d.skandia_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____vpm_mkm_vkm_svipper_1sm" data-col="vpm_mkm_vkm_svipper_1sm" value="{{ d.vpm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____vpm_mkm_vkm_svipper_tn" data-col="vpm_mkm_vkm_svipper_tn" value="{{ d.vpm_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____vpm_mkm_vkm_svipper_2sm" data-col="vpm_mkm_vkm_svipper_2sm" value="{{ d.vpm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____vpm_mkm_vkm_svipper_tn_2" data-col="vpm_mkm_vkm_svipper_tn_2" value="{{ d.vpm_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____lp_puma_1sm" data-col="lp_puma_1sm" value="{{ d.lp_puma_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____lp_puma_tn_1" data-col="lp_puma_tn_1" value="{{ d.lp_puma_tn_1|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____lp_puma_2sm" data-col="lp_puma_2sm" value="{{ d.lp_puma_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____lp_puma_tn_2" data-col="lp_puma_tn_2" value="{{ d.lp_puma_tn_2|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____mtz_1sm" data-col="mtz_1sm" value="{{ d.mtz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____mtz_2sm" data-col="mtz_2sm" value="{{ d.mtz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____pogruz_1sm" data-col="pogruz_1sm" value="{{ d.pogruz_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____pogruz_2sm" data-col="pogruz_2sm" value="{{ d.pogruz_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____greider_1sm" data-col="greider_1sm" value="{{ d.greider_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____greider_2sm" data-col="greider_2sm" value="{{ d.greider_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____kdm_1sm" data-col="kdm_1sm" value="{{ d.kdm_1sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____kdm_2sm" data-col="kdm_2sm" value="{{ d.kdm_2sm|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss1_kol" data-col="ss1_kol" value="{{ d.ss1_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss1_priv" data-col="ss1_priv" value="{{ d.ss1_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss1_m3" data-col="ss1_m3" value="{{ d.ss1_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss1_m3_sneg" data-col="ss1_m3_sneg" value="{{ d.ss1_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss1_tn" data-col="ss1_tn" value="{{ d.ss1_tn|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss2_kol" data-col="ss2_kol" value="{{ d.ss2_kol|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss2_priv" data-col="ss2_priv" value="{{ d.ss2_priv|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss2_m3" data-col="ss2_m3" value="{{ d.ss2_m3|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss2_m3_sneg" data-col="ss2_m3_sneg" value="{{ d.ss2_m3_sneg|input_value }}" step="0.01"></td>
+                                <td><input type="number" class="form-control form-control-sm" name="{{ org.org_id }}____ss2_tn" data-col="ss2_tn" value="{{ d.ss2_tn|input_value }}" step="0.01"></td>
+                                {% endwith %}
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</form>
+
+<!-- Дополнительные данные -->
+<div class="row mt-4 mx-2">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 fw-bold">Дополнительные данные</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label small">УРД</label>
+                    <input type="number" class="form-control form-control-sm" name="urd" value="{{ extra.urd|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">деж</label>
+                    <input type="number" class="form-control form-control-sm" name="dezh" value="{{ extra.dezh|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">бул.</label>
+                    <input type="number" class="form-control form-control-sm" name="bul" value="{{ extra.bul|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">привл.тех.</label>
+                    <input type="number" class="form-control form-control-sm" name="privl_teh" value="{{ extra.privl_teh|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">с/п</label>
+                    <input type="number" class="form-control form-control-sm" name="sp" value="{{ extra.sp|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">П/Р</label>
+                    <input type="number" class="form-control form-control-sm" name="pr" value="{{ extra.pr|input_value }}" step="0.01" form="techForm">
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 fw-bold">Накопительные данные (ввод)</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label class="form-label small">Текущий ремонт (м²)</label>
+                    <input type="number" class="form-control form-control-sm" name="remont_m2_daily" value="{{ extra.remont_m2_daily|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Реагент (тн)</label>
+                    <input type="number" class="form-control form-control-sm" name="reagent_tn_daily" value="{{ extra.reagent_tn_daily|input_value }}" step="0.01" form="techForm">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">ПГМ (тн)</label>
+                    <input type="number" class="form-control form-control-sm" name="pgm_tn_daily" value="{{ extra.pgm_tn_daily|input_value }}" step="0.01" form="techForm">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления организации -->
+<div class="modal fade" id="addOrgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить организацию</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Вкладки -->
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#select-org-tab" type="button">Выбрать</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#create-org-tab" type="button">Создать новую</button>
+                    </li>
+                </ul>
+                <div class="tab-content pt-3">
+                    <!-- Вкладка выбора -->
+                    <div class="tab-pane fade show active" id="select-org-tab">
+                        <select class="form-select" id="orgSelect">
+                            <option value="">Выберите организацию</option>
+                            {% for org in all_organizations %}
+                            <option value="{{ org.id }}">{{ org.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="mt-3 text-end">
+                            <button type="button" class="btn btn-primary" onclick="addOrganization()">Добавить</button>
+                        </div>
+                    </div>
+                    <!-- Вкладка создания -->
+                    <div class="tab-pane fade" id="create-org-tab">
+                        <form id="createOrgForm">
+                            <div class="mb-3">
+                                <label class="form-label">ID организации (латиницей)</label>
+                                <input type="text" class="form-control" id="newOrgId" placeholder="например: novaya_org">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Полное название</label>
+                                <input type="text" class="form-control" id="newOrgName" placeholder="например: ООО Новая Организация">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Короткое название</label>
+                                <input type="text" class="form-control" id="newOrgShortName" placeholder="например: Новая Орг">
+                            </div>
+                            <div class="text-end">
+                                <button type="button" class="btn btn-success" onclick="createOrganization()">Создать и добавить</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Добавление организации
+function addOrganization() {
+    const orgId = document.getElementById('orgSelect').value;
+    if (!orgId) {
+        alert('Выберите организацию');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('org_id', orgId);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    fetch('{% url "api_add_org_to_tech" date_str %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    });
+}
+
+// Создание новой организации
+function createOrganization() {
+    const orgId = document.getElementById('newOrgId').value.trim();
+    const orgName = document.getElementById('newOrgName').value.trim();
+    const orgShortName = document.getElementById('newOrgShortName').value.trim();
+    
+    if (!orgId || !orgName) {
+        alert('Заполните ID и название организации');
+        return;
+    }
+    
+    if (!/^[a-zA-Z0-9_]+$/.test(orgId)) {
+        alert('ID должен содержать только латинские буквы, цифры и подчеркивания');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('org_id', orgId);
+    formData.append('org_name', orgName);
+    formData.append('org_short_name', orgShortName);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    fetch('{% url "api_create_org_tech" date_str %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    });
+}
+
+// Выбор всех строк
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAll');
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('.row-checkbox').forEach(cb => {
+                cb.checked = this.checked;
+            });
+        });
+    }
+});
+
+// Удаление выбранных строк
+function deleteSelectedRows() {
+    const checked = document.querySelectorAll('.row-checkbox:checked');
+    if (checked.length === 0) {
+        alert('Выберите строки для удаления');
+        return;
+    }
+    
+    if (!confirm('Удалить выбранные строки? Данные будут потеряны.')) {
+        return;
+    }
+    
+    // Используем Set для уникальных org_ids (т.к. у ДЭУ1 несколько чекбоксов)
+    const orgIds = [...new Set(Array.from(checked).map(cb => cb.value))];
+    
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    orgIds.forEach(id => formData.append('org_ids[]', id));
+    
+    fetch('{% url "api_delete_tech_rows" date_str %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + result.message);
+        }
+    });
+}
+// Keyboard navigation: arrows move between cells
+(function() {
+    var table = document.querySelector('.tech-edit-table');
+    if (!table) return;
+    function getAllInputs() {
+        return Array.from(table.querySelectorAll('input[type="number"], input[type="text"]'));
+    }
+    table.addEventListener('keydown', function(e) {
+        var inp = e.target;
+        if (inp.tagName !== 'INPUT') return;
+        var key = e.key;
+        if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+
+        if (inp.type === 'number' && (key === 'ArrowUp' || key === 'ArrowDown')) {
+            e.preventDefault();
+        }
+
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            if (inp.type === 'text') {
+                var pos = inp.selectionStart;
+                var len = (inp.value || '').length;
+                if (key === 'ArrowLeft' && pos !== 0) return;
+                if (key === 'ArrowRight' && pos !== len) return;
+            }
+        }
+
+        e.preventDefault();
+
+        var allInputs = getAllInputs();
+        var curIdx = allInputs.indexOf(inp);
+        if (curIdx === -1) return;
+
+        if (key === 'ArrowLeft') {
+            var prev = allInputs[curIdx - 1];
+            if (prev) { prev.focus(); prev.select(); }
+            return;
+        }
+        if (key === 'ArrowRight') {
+            var next = allInputs[curIdx + 1];
+            if (next) { next.focus(); next.select(); }
+            return;
+        }
+
+        // Up/Down: use position index of input within its row
+        if (inp.dataset.col !== undefined) {
+            var tr = inp.closest('tr');
+            var rowInps = Array.from(tr.querySelectorAll('input[data-col]'));
+            var inpIdx = rowInps.indexOf(inp);
+            if (inpIdx === -1) return;
+            var tbody = table.querySelector('tbody');
+            var rows = Array.from(tbody.querySelectorAll('tr'));
+            var rowIdx = rows.indexOf(tr);
+            var targetRowIdx = key === 'ArrowDown' ? rowIdx + 1 : rowIdx - 1;
+            if (targetRowIdx < 0 || targetRowIdx >= rows.length) return;
+            var targetInps = Array.from(rows[targetRowIdx].querySelectorAll('input[data-col]'));
+            var target = targetInps[inpIdx];
+            if (target) { target.focus(); target.select(); }
+        }
+    });
+})();
+</script>
+
+<style>
+.tech-edit-table th, .tech-edit-table td {
+    padding: 0.15rem 0.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+.tech-edit-table input {
+    min-width: 50px;
+    padding: 0.15rem 0.25rem;
+    font-size: 0.75rem;
+}
+</style>
+{% endblock %}

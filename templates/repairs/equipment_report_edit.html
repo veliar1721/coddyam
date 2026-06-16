@@ -1,0 +1,952 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}Редактирование техники — {{ date_str }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.equipment-report-table .sticky-org {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #f8f9fa;
+    min-width: 140px;
+    max-width: 200px;
+}
+.equipment-report-table thead .sticky-org { z-index: 4; }
+.equipment-report-table .sticky-sub {
+    position: sticky;
+    left: 142px;
+    z-index: 3;
+    background: #f8f9fa;
+    min-width: 36px;
+}
+.equipment-report-table thead .sticky-sub { z-index: 4; }
+.equipment-report-table tbody tr:hover .sticky-org,
+.equipment-report-table tbody tr:hover .sticky-sub {
+    background-color: #f8f9fa !important;
+}
+.table-responsive { overflow-x: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header flex-wrap align-items-end">
+    <div class="d-flex align-items-end gap-2 flex-wrap">
+        {% if prev_date %}
+        <a href="{% url 'equipment_report_edit' prev_date %}" class="btn btn-outline-secondary btn-nav">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-nav disabled"><i class="bi bi-chevron-left"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="page-title mb-0">Редактирование техники</h1>
+            <div class="page-subtitle">{{ date_str }}{% if current_season %} · {{ current_season.name }}{% endif %}</div>
+        </div>
+        {% if next_date %}
+        <a href="{% url 'equipment_report_edit' next_date %}" class="btn btn-outline-secondary btn-nav">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% else %}
+        <a href="{% url 'equipment_report_edit' next_day %}" class="btn btn-outline-success btn-nav" title="Создать отчёт на следующий день">
+            <i class="bi bi-plus-lg"></i>
+        </a>
+        {% endif %}
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'day_edit' date_str %}" class="btn btn-success btn-sm">
+            <i class="bi bi-clipboard-data me-1"></i>Ямочный
+        </a>
+        <a href="{% url 'garbage_edit' date_str %}" class="btn btn-warning btn-sm">
+            <i class="bi bi-trash3 me-1"></i>Мусор
+        </a>
+        <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('equipmentForm').submit();">
+            <i class="bi bi-check-lg me-1"></i>Сохранить
+        </button>
+        <a href="{% url 'equipment_report_view' date_str %}" class="btn btn-secondary btn-sm">
+            <i class="bi bi-eye me-1"></i>Просмотр
+        </a>
+        <a href="{% url 'export_report' report.id %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#orgModal">
+            <i class="bi bi-building me-1"></i>Организация
+        </button>
+        <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#eqModal">
+            <i class="bi bi-truck me-1"></i>Техника
+        </button>
+    </div>
+</div>
+
+<div class="card mb-3 border-primary">
+    <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+            <div>
+                <div class="fw-bold"><i class="bi bi-collection me-1"></i>Шаблон заполнения</div>
+                <div class="text-muted small">Выберите шаблон, чтобы быстро заполнить отчёт, или оставьте его пустым и добавляйте строки вручную.</div>
+            </div>
+            <form method="post" id="templateForm" class="d-flex align-items-center gap-2 flex-wrap">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="apply_template">
+                <select name="template_id" class="form-select form-select-sm template-select" id="templateSelect">
+                    <option value="empty" {% if not current_template_id or current_template_id == 'empty' %}selected{% endif %}>— Пустой —</option>
+                    {% for tpl in templates %}
+                    <option value="{{ tpl.id }}" {% if current_template_id == tpl.id|stringformat:"s" or not current_template_id and tpl.is_default %}selected{% endif %}>
+                        {{ tpl.name }}{% if tpl.is_default %} (по умолчанию){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Применить шаблон">
+                    <i class="bi bi-check-lg"></i>
+                </button>
+            </form>
+            {% if user.is_superuser or is_moderator %}
+            <a href="{% url 'template_list' %}" class="btn btn-sm btn-outline-secondary" title="Управление шаблонами">
+                <i class="bi bi-gear"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="report-summary mb-4">
+    <div class="metric-card">
+        <div class="metric-label">Организаций в отчёте</div>
+        <div class="metric-value">{{ rows|length }}</div>
+        <div class="view-subtitle">Можно редактировать и удалять</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Видов техники</div>
+        <div class="metric-value">{{ equipments|length }}</div>
+        <div class="view-subtitle">Показаны только активные позиции</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Доступно организаций</div>
+        <div class="metric-value">{{ available_orgs|length }}</div>
+        <div class="view-subtitle">Можно добавить в отчёт</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Доступно техники</div>
+        <div class="metric-value">{{ available_equipments|length }}</div>
+        <div class="view-subtitle">Можно добавить в отчёт</div>
+    </div>
+</div>
+
+<div class="report-tip mb-4">
+    <i class="bi bi-info-circle-fill"></i>
+    <div>
+        <strong>Подсказка:</strong> кнопка «Сохранить» всегда сверху, таблица прокручивается горизонтально, а модальные окна помогают быстро добавить организацию или технику.
+    </div>
+</div>
+
+{# ==================== МОДАЛКА: Организация ==================== #}
+<div class="modal fade" id="orgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Организация</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-3" id="orgTab" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#orgAddTab" type="button">Добавить</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#orgCreateTab" type="button">Создать новую</button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="orgAddTab">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_org">
+                            <select name="org_ids" class="form-select" multiple size="6">
+                                {% for org in available_orgs %}
+                                    <option value="{{ org.id }}">{{ org.name }}</option>
+                                {% empty %}
+                                    <option disabled>Все организации уже добавлены</option>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted d-block mt-1">Зажмите Ctrl для выбора нескольких</small>
+                            <button type="submit" class="btn btn-primary btn-sm mt-2" {% if not available_orgs %}disabled{% endif %}>Добавить выбранные</button>
+                        </form>
+                    </div>
+                    <div class="tab-pane fade" id="orgCreateTab">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="create_org">
+                            <div class="mb-2">
+                                <label class="form-label small">Название</label>
+                                <input type="text" name="name" class="form-control form-control-sm" required placeholder="Например: ДЭУ №7">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">Порядок</label>
+                                <input type="number" name="order" class="form-control form-control-sm" value="{{ max_org_order|add:1 }}" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">Подстроки (через запятую)</label>
+                                <input type="text" name="sub_rows" class="form-control form-control-sm" placeholder="Ц, Ж, З">
+                                <small class="text-muted">Оставьте пустым если подстрок нет</small>
+                            </div>
+                            <div class="form-check mt-2">
+                                <input type="checkbox" name="apply_to_future" class="form-check-input" id="orgApplyFuture" checked>
+                                <label class="form-check-label small" for="orgApplyFuture">Добавить во все будущие отчёты</label>
+                            </div>
+                            <button type="submit" class="btn btn-success btn-sm mt-2">Создать и добавить</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== МОДАЛКА: Техника ==================== #}
+<div class="modal fade" id="eqModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Техника</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-3" id="eqTab" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#eqAddTab" type="button">Добавить</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#eqCreateTab" type="button">Создать новую</button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="eqAddTab">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_equipment">
+                            <select name="eq_ids" class="form-select" multiple size="5">
+                                {% for eq in available_equipments %}
+                                    <option value="{{ eq.id }}">{{ eq.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted d-block mt-1">Зажмите Ctrl для выбора нескольких</small>
+                            {% if not available_equipments %}
+                                <p class="text-muted mt-2 small">Вся техника уже добавлена</p>
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary btn-sm mt-2" {% if not available_equipments %}disabled{% endif %}>Добавить выбранные</button>
+                        </form>
+                    </div>
+                    <div class="tab-pane fade" id="eqCreateTab">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="create_equipment">
+                            <div class="mb-2">
+                                <label class="form-label small">Название</label>
+                                <input type="text" name="eq_name" class="form-control form-control-sm" required placeholder="Например: Каток">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">Тип</label>
+                                <select name="eq_type" class="form-select form-select-sm" id="eqTypeSelect">
+                                    <option value="standard">Стандартная (1 см. / 2 см.)</option>
+                                    <option value="sc_type">Сложная (С/С тип)</option>
+                                    <option value="custom">Произвольная (свои колонки)</option>
+                                </select>
+                            </div>
+                            <div class="mb-2" id="eqSubcatField" style="display:none;">
+                                <label class="form-label small">Подкатегории (через запятую)</label>
+                                <input type="text" name="eq_subcategories" class="form-control form-control-sm" placeholder="кол, прив, мусор м3">
+                                <small class="text-muted">Для С/С типа. По умолчанию: кол, прив</small>
+                            </div>
+                            <div class="mb-2" id="eqColField" style="display:none;">
+                                <label class="form-label small">Колонки (через запятую)</label>
+                                <input type="text" name="eq_columns" class="form-control form-control-sm" placeholder="1 см., тн, 2 см., тн">
+                                <small class="text-muted">Для произвольного типа. По умолчанию: 1 см., 2 см.</small>
+                            </div>
+                            <div class="form-check mt-2">
+                                <input type="checkbox" name="apply_to_future" class="form-check-input" id="applyToFuture" checked>
+                                <label class="form-check-label small" for="applyToFuture">Добавить во все будущие отчёты</label>
+                            </div>
+                            <button type="submit" class="btn btn-success btn-sm mt-2">Создать и добавить</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== ОСНОВНАЯ ТАБЛИЦА ==================== #}
+<form method="post" id="equipmentForm">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_values">
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm table-dense equipment-report-table">
+            <thead class="table-light">
+                <tr>
+                    <th colspan="{{ total_cols|add:2 }}">{{ date|date:"d E Y" }} г.</th>
+                </tr>
+                <tr>
+                    <th rowspan="3" colspan="2" style="min-width: 140px; max-width: 200px;" class="sticky-org">Учр.</th>
+                    {% for eq in equipments %}
+                        {% if eq.equipment_type == 'standard' or eq.equipment_type == 'custom' %}
+                            <th colspan="{{ eq.columns.count }}" rowspan="2" class="text-center align-middle" style="position:relative;">
+                                {{ eq.name }}
+                                {% if not is_operator %}
+                                <button type="button" class="btn btn-sm btn-outline-danger p-0 remove-eq-btn"
+                                        style="position:absolute; top:2px; right:2px; width:20px; height:20px; line-height:1; font-size:12px;"
+                                        data-eq-id="{{ eq.id }}" data-eq-name="{{ eq.name }}">
+                                    <i class="bi bi-x"></i>
+                                </button>
+                                {% endif %}
+                            </th>
+                        {% else %}
+                            <th colspan="{{ eq.subcategories.count|add:eq.subcategories.count }}" class="text-center" style="position:relative;">
+                                {{ eq.name }}
+                                {% if not is_operator %}
+                                <button type="button" class="btn btn-sm btn-outline-danger p-0 remove-eq-btn"
+                                        style="position:absolute; top:2px; right:2px; width:20px; height:20px; line-height:1; font-size:12px;"
+                                        data-eq-id="{{ eq.id }}" data-eq-name="{{ eq.name }}">
+                                    <i class="bi bi-x"></i>
+                                </button>
+                                {% endif %}
+                            </th>
+                        {% endif %}
+                    {% endfor %}
+                    <th colspan="2" class="text-center">Итого</th>
+                    <th rowspan="3" style="width: 40px;"></th>
+                </tr>
+                <tr>
+                    {% for eq in equipments %}
+                        {% if eq.equipment_type == 'sc_type' %}
+                            {% for sub in eq.subcategories.all %}
+                                <th class="text-center">{{ sub.name }}</th>
+                            {% endfor %}
+                            {% for sub in eq.subcategories.all %}
+                                <th class="text-center">{{ sub.name }}</th>
+                            {% endfor %}
+                        {% endif %}
+                    {% endfor %}
+                </tr>
+                <tr>
+                    {% for eq in equipments %}
+                        {% if eq.equipment_type == 'standard' or eq.equipment_type == 'custom' %}
+                            {% for col in eq.columns.all %}
+                                <th class="text-center">{{ col.label }}</th>
+                            {% endfor %}
+                        {% else %}
+                            {% with n=eq.subcategories.count %}
+                                <th colspan="{{ n }}" class="text-center">1 см.</th>
+                                <th colspan="{{ n }}" class="text-center">2 см.</th>
+                            {% endwith %}
+                        {% endif %}
+                    {% endfor %}
+                    <th class="text-center">1 см.</th>
+                    <th class="text-center">2 см.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    {% if row.organization.has_sub_rows %}
+                        {% if row.sub_row == row.first_sub_row %}
+                            <td rowspan="{{ row.organization.get_sub_rows|length }}" class="align-middle fw-bold sticky-org" style="vertical-align: middle;">{{ row.organization.name }}</td>
+                        {% endif %}
+                        <td class="text-center fw-bold sticky-sub" style="width: 30px;">{{ row.sub_row }}</td>
+                    {% else %}
+                        <td colspan="2" class="fw-bold sticky-org">{{ row.organization.name }}</td>
+                    {% endif %}
+                    {% for cell in row.cells %}
+                        {% if cell.col_id or cell.subcat_id %}
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm border-0 eq-cell-input"
+                                   value="{% if cell.value %}{{ cell.value|edit_value }}{% endif %}" style="width: 70px; text-align: right;"
+                                   name="val_{{ row.organization.id }}||{{ row.sub_row }}||{{ cell.eq_id }}||{% if cell.col_id %}c{{ cell.col_id }}{% else %}s{{ cell.subcat_id }}{% endif %}||{{ cell.shift|default:0 }}"
+                                   data-shift="{{ cell.shift|default:0 }}" data-count-in-total="{% if cell.count_in_total %}1{% else %}0{% endif %}">
+                        </td>
+                        {% else %}
+                        <td class="text-center text-muted">—</td>
+                        {% endif %}
+                    {% endfor %}
+                    <td class="text-end fw-bold row-total-1">{{ row.row_total_1|default:0 }}</td>
+                    <td class="text-end fw-bold row-total-2">{{ row.row_total_2|default:0 }}</td>
+                    {% if row.sub_row == row.first_sub_row and row.organization.has_sub_rows %}
+                        <td rowspan="{{ row.organization.get_sub_rows|length }}" class="align-middle text-center">
+                            {% if not is_operator %}
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-org-btn"
+                                    data-org-id="{{ row.organization.id }}" data-org-name="{{ row.organization.name }}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                            {% endif %}
+                        </td>
+                    {% elif not row.organization.has_sub_rows %}
+                        <td class="text-center">
+                            {% if not is_operator %}
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-org-btn"
+                                    data-org-id="{{ row.organization.id }}" data-org-name="{{ row.organization.name }}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                            {% endif %}
+                        </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td colspan="2" class="text-center sticky-org">Итого за день</td>
+                    {% for total in col_totals %}
+                        <td class="text-end col-total">{{ total|default:0 }}</td>
+                    {% endfor %}
+                    <td class="text-end" id="footerGrandTotal1">{{ grand_total_1|default:0 }}</td>
+                    <td class="text-end" id="footerGrandTotal2">{{ grand_total_2|default:0 }}</td>
+                    <td></td>
+                </tr>
+                <tr class="table-success">
+                    <td colspan="2" class="text-center fw-bold">Всего техники</td>
+                    <td colspan="{{ total_cols }}" class="text-center fw-bold fs-5" id="footerTotalTech">{{ total_tech|default:0 }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    {# ==================== ДОПОЛНИТЕЛЬНЫЕ ДАННЫЕ ==================== #}
+    <div class="card mb-4">
+        <div class="card-header bg-light fw-bold">Дополнительные данные</div>
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-md-2">
+                    <label class="form-label small">УРД</label>
+                    <input type="number" step="any" min="0" name="urd" class="form-control form-control-sm extra-field" value="{{ extra.urd|edit_value }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">деж</label>
+                    <input type="number" step="any" min="0" name="dezh" class="form-control form-control-sm extra-field" value="{{ extra.dezh|edit_value }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">бул.</label>
+                    <input type="number" step="any" min="0" name="bul" class="form-control form-control-sm extra-field" value="{{ extra.bul|edit_value }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">привл. тех.</label>
+                    <input type="number" step="any" min="0" name="privl_teh" class="form-control form-control-sm extra-field" value="{{ extra.privl_teh|edit_value }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">с/п</label>
+                    <input type="number" step="any" min="0" name="sp" class="form-control form-control-sm extra-field" value="{{ extra.sp|edit_value }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">П/Р</label>
+                    <input type="number" step="any" min="0" name="pr" class="form-control form-control-sm extra-field" value="{{ extra.pr|edit_value }}">
+                </div>
+            </div>
+            <hr class="my-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="fw-bold small">Дополнительные ячейки</div>
+                <button type="button" class="btn btn-outline-success btn-sm" id="addCustomCellBtn">
+                    <i class="bi bi-plus-lg me-1"></i>Добавить
+                </button>
+            </div>
+            <div id="customCellsContainer">
+                {% for cell in custom_cells %}
+                <div class="row g-2 mb-2 custom-cell-row">
+                    <div class="col-md-4">
+                        <input type="text" name="custom_cell_name" class="form-control form-control-sm" value="{{ cell.name }}" placeholder="Название">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="number" step="any" min="0" name="custom_cell_value" class="form-control form-control-sm" value="{{ cell.value|edit_value }}" placeholder="0">
+                    </div>
+                    <div class="col-md-2">
+                        {% if not is_operator %}
+                        <button type="button" class="btn btn-outline-danger btn-sm remove-custom-cell">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header bg-secondary text-white fw-bold">Накопительно</div>
+        <div class="card-body">
+            <table class="table table-bordered table-sm mb-0 table-dense">
+                <thead class="table-light">
+                    <tr>
+                        <th>Показатель</th>
+                        <th>За день</th>
+                        <th>Ед.</th>
+                        <th>Накопительно</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Вывоз мусора</td>
+                        <td id="accMusorDaily">{{ extra.musor_m3_daily|format_number|default:0 }}</td>
+                        <td>м³</td>
+                        <td>{{ extra.musor_m3_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Текущий ремонт</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="remont_m2_daily"
+                                   value="{{ extra.remont_m2_daily|edit_value }}">
+                        </td>
+                        <td>м²</td>
+                        <td>{{ extra_accumulated.remont_m2|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Высыпано реагента</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="reagent_tn_daily" id="reagentTnDaily"
+                                   value="{{ extra.reagent_tn_daily|edit_value }}">
+                        </td>
+                        <td>тн</td>
+                        <td>{{ extra.reagent_tn_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Высыпано ПГМ</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="pgm_tn_daily" id="pgmTnDaily"
+                                   value="{{ extra.pgm_tn_daily|edit_value }}">
+                        </td>
+                        <td>тн</td>
+                        <td>{{ extra.pgm_tn_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Вывезено снега</td>
+                        <td id="accSnegDaily">{{ extra.sneg_m3_daily|format_number|default:0 }}</td>
+                        <td>м³</td>
+                        <td>{{ extra.sneg_m3_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Вывезено грязи</td>
+                        <td id="accGruzDaily">{{ extra.gruz_tn_daily|format_number|default:0 }}</td>
+                        <td>тн</td>
+                        <td>{{ extra.gruz_tn_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Кошение</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="kosh_ha_daily"
+                                   value="{{ extra.kosh_ha_daily|edit_value }}">
+                        </td>
+                        <td>га</td>
+                        <td>{{ extra.kosh_ha_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Разметка краска</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="razmetka_mp_daily"
+                                   value="{{ extra.razmetka_mp_daily|edit_value }}">
+                        </td>
+                        <td>м.п.</td>
+                        <td>{{ extra.razmetka_mp_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Разметка пластик</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="razmetka_plastik_m2_daily"
+                                   value="{{ extra.razmetka_plastik_m2_daily|edit_value }}">
+                        </td>
+                        <td>м²</td>
+                        <td>{{ extra.razmetka_plastik_m2_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <td>Ротор</td>
+                        <td>
+                            <input type="number" step="any" min="0" class="form-control form-control-sm extra-field"
+                                   name="rotor_tn_daily"
+                                   value="{{ extra.rotor_tn_daily|edit_value }}">
+                        </td>
+                        <td>тн</td>
+                        <td>{{ extra.rotor_tn_accumulated|format_number|default:0 }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-1"></i>Сохранить
+        </button>
+        {% if has_undo %}
+        <button type="button" class="btn btn-warning" id="undoBtn">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Отменить
+        </button>
+        {% endif %}
+    </div>
+</form>
+
+{# Скрытая форма для отмены #}
+<form method="post" id="undoForm" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="undo">
+</form>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('JS загружен');
+    
+    // Обработка смены типа техники
+    const eqTypeSelect = document.getElementById('eqTypeSelect');
+    if (eqTypeSelect) {
+        eqTypeSelect.addEventListener('change', function() {
+            document.getElementById('eqSubcatField').style.display = this.value === 'sc_type' ? 'block' : 'none';
+            document.getElementById('eqColField').style.display = this.value === 'custom' ? 'block' : 'none';
+        });
+    }
+    
+    // Получаем CSRF токен из DOM
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) return meta.getAttribute('content');
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input) return input.value;
+        return null;
+    }
+
+    // Удаление техники через AJAX
+    const eqButtons = document.querySelectorAll('.remove-eq-btn');
+
+    eqButtons.forEach(function(btn, index) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const eqId = this.getAttribute('data-eq-id');
+            const eqName = this.getAttribute('data-eq-name');
+
+            if (!confirm('Удалить технику «' + eqName + '» из отчёта?')) {
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', getCsrfToken());
+            formData.append('action', 'remove_equipment');
+            formData.append('eq_id', eqId);
+
+            fetch(window.location.href, {
+                method: 'POST',
+                body: formData
+            }).then(function(response) {
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    alert('Ошибка сервера: ' + response.status);
+                }
+            }).catch(function(err) {
+                alert('Ошибка сети: ' + err);
+            });
+        });
+    });
+
+    // Удаление организации через AJAX
+    const orgButtons = document.querySelectorAll('.remove-org-btn');
+
+    orgButtons.forEach(function(btn, index) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const orgId = this.getAttribute('data-org-id');
+            const orgName = this.getAttribute('data-org-name');
+
+            if (!confirm('Удалить организацию «' + orgName + '» из отчёта?')) {
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', getCsrfToken());
+            formData.append('action', 'remove_org');
+            formData.append('org_id', orgId);
+
+            fetch(window.location.href, {
+                method: 'POST',
+                body: formData
+            }).then(function(response) {
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    alert('Ошибка сервера: ' + response.status);
+                }
+            }).catch(function(err) {
+                alert('Ошибка сети: ' + err);
+            });
+        });
+    });
+
+    // Кнопка отмены
+    const undoBtn = document.getElementById('undoBtn');
+    if (undoBtn) {
+        undoBtn.addEventListener('click', function() {
+            document.getElementById('undoForm').submit();
+        });
+    }
+
+    // Дополнительные ячейки
+    var addBtn = document.getElementById('addCustomCellBtn');
+    if (addBtn) {
+        addBtn.addEventListener('click', function() {
+            var container = document.getElementById('customCellsContainer');
+            var row = document.createElement('div');
+            row.className = 'row g-2 mb-2 custom-cell-row';
+            row.innerHTML = '<div class="col-md-4"><input type="text" name="custom_cell_name" class="form-control form-control-sm" placeholder="Название"></div>' +
+                '<div class="col-md-3"><input type="number" step="any" min="0" name="custom_cell_value" class="form-control form-control-sm" placeholder="0"></div>' +
+                '<div class="col-md-2"><button type="button" class="btn btn-outline-danger btn-sm remove-custom-cell"><i class="bi bi-x-lg"></i></button></div>';
+            container.appendChild(row);
+            row.querySelector('.remove-custom-cell').addEventListener('click', function() {
+                row.remove();
+            });
+            row.querySelector('input[name="custom_cell_name"]').focus();
+        });
+    }
+
+    document.querySelectorAll('.remove-custom-cell').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            this.closest('.custom-cell-row').remove();
+        });
+    });
+
+    // === Подсчёт итогов в реальном времени ===
+    function recalcTotals() {
+        var tbody = document.querySelector('#equipmentForm tbody');
+        if (!tbody) return;
+        var trs = tbody.querySelectorAll('tr');
+        var numCols = 0;
+        var colTotals = [];
+
+        // Определяем кол-во столбцов по первой строке
+        trs.forEach(function(tr, trIdx) {
+            var inputs = tr.querySelectorAll('.eq-cell-input');
+            if (trIdx === 0 || inputs.length > numCols) {
+                numCols = inputs.length;
+            }
+        });
+
+        // Инициализируем массив итогов
+        for (var i = 0; i < numCols; i++) colTotals.push(0);
+
+        trs.forEach(function(tr) {
+            var inputs = tr.querySelectorAll('.eq-cell-input');
+            var rowTotal1 = 0, rowTotal2 = 0;
+
+            inputs.forEach(function(input, idx) {
+                var val = parseFloat(input.value) || 0;
+                var shift = parseInt(input.dataset.shift) || 0;
+                var countInTotal = input.dataset.countInTotal === '1';
+
+                if (idx < numCols) {
+                    colTotals[idx] += val;
+                }
+
+                if (countInTotal) {
+                    if (shift === 1) rowTotal1 += val;
+                    else if (shift === 2) rowTotal2 += val;
+                }
+            });
+
+            // Обновляем итоги строки
+            var t1 = tr.querySelector('.row-total-1');
+            var t2 = tr.querySelector('.row-total-2');
+            if (t1) t1.textContent = rowTotal1 || 0;
+            if (t2) t2.textContent = rowTotal2 || 0;
+        });
+
+        // Обновляем итоги колонок в футере
+        var colTotalCells = document.querySelectorAll('.col-total');
+        colTotalCells.forEach(function(td, idx) {
+            if (idx < colTotals.length) {
+                td.textContent = colTotals[idx] || 0;
+            }
+        });
+
+        // Общие итоги 1 и 2 смены
+        var grandTotal1 = 0, grandTotal2 = 0;
+        trs.forEach(function(tr) {
+            var t1 = tr.querySelector('.row-total-1');
+            var t2 = tr.querySelector('.row-total-2');
+            if (t1) grandTotal1 += parseFloat(t1.textContent) || 0;
+            if (t2) grandTotal2 += parseFloat(t2.textContent) || 0;
+        });
+
+        var ft1 = document.getElementById('footerGrandTotal1');
+        var ft2 = document.getElementById('footerGrandTotal2');
+        if (ft1) ft1.textContent = grandTotal1;
+        if (ft2) ft2.textContent = grandTotal2;
+
+        // Общая сумма техники (включая extra)
+        var extraTotal = 0;
+        document.querySelectorAll('.extra-field').forEach(function(inp) {
+            extraTotal += parseFloat(inp.value) || 0;
+        });
+        var customTotal = 0;
+        document.querySelectorAll('input[name="custom_cell_value"]').forEach(function(inp) {
+            customTotal += parseFloat(inp.value) || 0;
+        });
+        var totalTech = grandTotal1 + grandTotal2 + extraTotal + customTotal;
+        var ftTotal = document.getElementById('footerTotalTech');
+        if (ftTotal) ftTotal.textContent = totalTech;
+
+        // Live-пересчёт "Грязь тн за день" по всем ТН-полям таблицы
+        var gruzTotal = 0;
+        document.querySelectorAll('.eq-cell-input').forEach(function(inp) {
+            var th = inp.closest('table') ? null : null;
+            // Ищем заголовок колонки по индексу ячейки
+            var td = inp.closest('td');
+            if (!td) return;
+            var tr = td.closest('tr');
+            if (!tr) return;
+            var tbl = tr.closest('table');
+            if (!tbl) return;
+            var tds = Array.from(tr.querySelectorAll('td, th'));
+            var colIdx = tds.indexOf(td);
+            // Заголовки второй строки thead
+            var headerRow = tbl.querySelector('thead tr:last-child');
+            if (!headerRow) return;
+            var ths = Array.from(headerRow.querySelectorAll('th, td'));
+            if (colIdx < ths.length) {
+                var headerText = ths[colIdx] ? ths[colIdx].textContent.toLowerCase() : '';
+                if (headerText.indexOf('тн') !== -1) {
+                    gruzTotal += parseFloat(inp.value) || 0;
+                }
+            }
+        });
+        var gruzEl = document.getElementById('accGruzDaily');
+        if (gruzEl) gruzEl.textContent = gruzTotal.toFixed(2);
+
+        // Мусор м³ (суммируем по колонкам м³ без снег) и снег (по колонкам снег)
+        var musorTotal = 0, snegTotal = 0;
+        document.querySelectorAll('.eq-cell-input').forEach(function(inp) {
+            var td = inp.closest('td');
+            if (!td) return;
+            var tr = td.closest('tr');
+            if (!tr) return;
+            var tbl = tr.closest('table');
+            if (!tbl) return;
+            var tds = Array.from(tr.querySelectorAll('td, th'));
+            var colIdx = tds.indexOf(td);
+            var headerRow = tbl.querySelector('thead tr:last-child');
+            if (!headerRow) return;
+            var ths = Array.from(headerRow.querySelectorAll('th, td'));
+            if (colIdx < ths.length) {
+                var headerText = ths[colIdx] ? ths[colIdx].textContent.toLowerCase() : '';
+                if (headerText.indexOf('м³') !== -1 || headerText.indexOf('м3') !== -1 || headerText.indexOf('м³') !== -1) {
+                    if (headerText.indexOf('снег') !== -1) {
+                        snegTotal += parseFloat(inp.value) || 0;
+                    } else {
+                        musorTotal += parseFloat(inp.value) || 0;
+                    }
+                }
+            }
+        });
+        var musorEl = document.getElementById('accMusorDaily');
+        if (musorEl) musorEl.textContent = musorTotal.toFixed(2);
+        var snegEl = document.getElementById('accSnegDaily');
+        if (snegEl) snegEl.textContent = snegTotal.toFixed(2);
+    }
+
+    // Привязка к событиям ввода
+    document.querySelectorAll('.eq-cell-input, .extra-field, input[name="custom_cell_value"]').forEach(function(inp) {
+        inp.addEventListener('input', recalcTotals);
+    });
+
+    // Наблюдатель за новыми custom_cell полями
+    var customContainer = document.getElementById('customCellsContainer');
+    if (customContainer) {
+        var observer = new MutationObserver(function() {
+            document.querySelectorAll('input[name="custom_cell_value"]').forEach(function(inp) {
+                inp.removeEventListener('input', recalcTotals);
+                inp.addEventListener('input', recalcTotals);
+            });
+        });
+        observer.observe(customContainer, { childList: true });
+    }
+});
+// Keyboard navigation: arrows move between cells, no increment on numbers
+(function() {
+    var form = document.getElementById('equipmentForm');
+    if (!form) return;
+
+    function getRowInputs(tr) {
+        return Array.from(tr.querySelectorAll('input[type="number"], input[type="text"]'));
+    }
+
+    form.addEventListener('keydown', function(e) {
+        var inp = e.target;
+        if (inp.tagName !== 'INPUT') return;
+        var key = e.key;
+        if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+
+        if (inp.type === 'number' && (key === 'ArrowUp' || key === 'ArrowDown')) {
+            e.preventDefault();
+        }
+        if (inp.type === 'text') {
+            var pos = inp.selectionStart;
+            var len = (inp.value || '').length;
+            if (key === 'ArrowLeft' && pos !== 0) return;
+            if (key === 'ArrowRight' && pos !== len) return;
+        }
+
+        e.preventDefault();
+
+        var tr = inp.closest('tr');
+        if (!tr) return;
+        var tbody = tr.closest('tbody');
+        if (!tbody) return;
+        var rows = Array.from(tbody.querySelectorAll('tr'));
+        var rowIdx = rows.indexOf(tr);
+        var rowInps = getRowInputs(tr);
+        var inpIdx = rowInps.indexOf(inp);
+        if (inpIdx === -1) return;
+
+        if (key === 'ArrowLeft') {
+            var prev = rowInps[inpIdx - 1];
+            if (!prev) {
+                for (var i = rowIdx - 1; i >= 0; i--) {
+                    var pi = getRowInputs(rows[i]);
+                    if (pi.length) { pi[pi.length - 1].focus(); pi[pi.length - 1].select(); return; }
+                }
+            } else { prev.focus(); prev.select(); }
+            return;
+        }
+        if (key === 'ArrowRight') {
+            var next = rowInps[inpIdx + 1];
+            if (!next) {
+                for (var i = rowIdx + 1; i < rows.length; i++) {
+                    var ni = getRowInputs(rows[i]);
+                    if (ni.length) { ni[0].focus(); ni[0].select(); return; }
+                }
+            } else { next.focus(); next.select(); }
+            return;
+        }
+
+        // Up/Down: find input in adjacent row by closest screen X coordinate
+        var targetRowIdx = key === 'ArrowDown' ? rowIdx + 1 : rowIdx - 1;
+        if (targetRowIdx < 0 || targetRowIdx >= rows.length) return;
+        var rect = inp.getBoundingClientRect();
+        var refX = (rect.left + rect.right) / 2;
+        var targetInps = getRowInputs(rows[targetRowIdx]);
+        if (!targetInps.length) return;
+        var best = null, bestDist = Infinity;
+        targetInps.forEach(function(ti) {
+            var r = ti.getBoundingClientRect();
+            var cx = (r.left + r.right) / 2;
+            var d = Math.abs(cx - refX);
+            if (d < bestDist) { bestDist = d; best = ti; }
+        });
+        if (best) { best.focus(); best.select(); }
+    });
+})();
+</script>
+{% endblock %}

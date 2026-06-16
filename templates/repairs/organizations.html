@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block title %}Организации{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="fw-bold"><i class="bi bi-building me-2 text-success"></i>Организации</h2>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addOrgModal">
+                <i class="bi bi-plus-lg me-2"></i>Добавить организацию
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Название</th>
+                                <th>Короткое</th>
+                                <th>Ц/Ж/З</th>
+                                <th>В отчёте по технике</th>
+                                <th>Активна</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for org in organizations %}
+                            <tr>
+                                <td>{{ org.row_num }}</td>
+                                <td>{{ org.name }}</td>
+                                <td>{{ org.short_name }}</td>
+                                <td>
+                                    {% if org.has_sub_rows %}
+                                    <span class="badge bg-info">Да</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Нет</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if org.in_tech_report %}
+                                    <span class="badge bg-success">Да</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Нет</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if org.is_active %}
+                                    <span class="badge bg-success">Да</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Нет</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-outline-primary edit-org-btn"
+                                                data-bs-toggle="modal" data-bs-target="#editOrgModal"
+                                                data-org-id="{{ org.id }}"
+                                                data-org-name="{{ org.name }}"
+                                                data-org-short="{{ org.short_name }}"
+                                                data-org-row="{{ org.row_num }}"
+                                                data-org-tech="{% if org.in_tech_report %}1{% else %}0{% endif %}"
+                                                data-org-sub="{% if org.has_sub_rows %}1{% else %}0{% endif %}">
+                                            <i class="bi bi-pencil me-1"></i>Изм.
+                                        </button>
+                                        <form method="post" action="{% url 'organizations' %}" style="display:inline;" onsubmit="return confirm('Удалить организацию &quot;{{ org.short_name }}&quot; безвозвратно?')">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="org_id" value="{{ org.id }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash me-1"></i>Удалить
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления организации -->
+<div class="modal fade" id="addOrgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить организацию</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'organizations' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Название организации</label>
+                        <input type="text" name="name" class="form-control" required placeholder="Например: МП 'Дорожное ремонтное предприятие №1'">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Короткое название</label>
+                        <input type="text" name="short_name" class="form-control" required placeholder="Например: ДРП №1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">ID (код)</label>
+                        <input type="text" name="org_id" class="form-control" required placeholder="Например: drp1">
+                        <small class="text-muted">Уникальный идентификатор (латинские буквы, цифры, без пробелов)</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Порядковый номер</label>
+                        <input type="number" name="row_num" class="form-control" value="{{ next_row_num }}" required>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input type="checkbox" name="in_tech_report" class="form-check-input" id="inTechReport">
+                        <label class="form-check-label" for="inTechReport">Включать в отчёт по технике</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="has_sub_rows" class="form-check-input" id="hasSubRows">
+                        <label class="form-check-label" for="hasSubRows">Подстроки Ц/Ж/З</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-success">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования организации -->
+<div class="modal fade" id="editOrgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Редактировать организацию</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'organizations' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="edit">
+                <input type="hidden" name="org_id" id="editOrgId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Название организации</label>
+                        <input type="text" name="name" id="editOrgName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Короткое название</label>
+                        <input type="text" name="short_name" id="editOrgShort" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Порядковый номер</label>
+                        <input type="number" name="row_num" id="editOrgRow" class="form-control" required>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input type="checkbox" name="in_tech_report" class="form-check-input" id="editOrgTech">
+                        <label class="form-check-label" for="editOrgTech">Включать в отчёт по технике</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="has_sub_rows" class="form-check-input" id="editOrgSub">
+                        <label class="form-check-label" for="editOrgSub">Подстроки Ц/Ж/З</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll('.edit-org-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        document.getElementById('editOrgId').value = this.getAttribute('data-org-id');
+        document.getElementById('editOrgName').value = this.getAttribute('data-org-name');
+        document.getElementById('editOrgShort').value = this.getAttribute('data-org-short');
+        document.getElementById('editOrgRow').value = this.getAttribute('data-org-row');
+        document.getElementById('editOrgTech').checked = this.getAttribute('data-org-tech') === '1';
+        document.getElementById('editOrgSub').checked = this.getAttribute('data-org-sub') === '1';
+    });
+});
+</script>
+{% endblock %}
